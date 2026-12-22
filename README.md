@@ -1,31 +1,98 @@
-[![Discord link to the "LopyMine's Project" discord server](https://cdn.modrinth.com/data/cached_images/21f178aff2b64844fefeaf94a3a3a418440fd43f.png)](https://discord.gg/NZzxdkrV4s) [![Github Link-Banner](https://cdn.modrinth.com/data/cached_images/d87060a9e4522786e45b4b54d10853a1b4a91b10.png)](https://github.com/LopyMine/SpecificSlots) [![Support Link-Banner [Boosty]](https://cdn.modrinth.com/data/cached_images/dce91fef079649dee277c52a998fc068e745e99e.png)](https://boosty.to/lopymine/donate)
+[![Discord link to the "LopyMine's Project" discord server](https://cdn.modrinth.com/data/cached_images/21f178aff2b64844fefeaf94a3a3a418440fd43f.png)](https://discord.gg/NZzxdkrV4s) [![Github Link-Banner](https://cdn.modrinth.com/data/cached_images/d87060a9e4522786e45b4b54d10853a1b4a91b10.png)](https://github.com/LopyMine/specific-slots) [![Support Link-Banner Boosty](https://cdn.modrinth.com/data/cached_images/dce91fef079649dee277c52a998fc068e745e99e.png)](123)
 
 [![CurseForge Link-Banner](https://cdn.modrinth.com/data/cached_images/c39affcb732c8b1a4fe189e79898c686da3d63e2.png)](https://www.curseforge.com/minecraft/mc-mods/specific-slots) [![Modrinth Link-Banner](https://cdn.modrinth.com/data/cached_images/9991553f6a20e5105b9b153b8d817bc3630c18a8.png)](https://modrinth.com/mod/specific-slots)
 
-# Description
+## Description
 
-Specific Slots is a Fabric mod that allows you to configure the inventory slots for certain items.
-You can use it to sort your inventory, create your own items sorting layout, and even share it with anyone! The screenshots of how it looks ingame are below:
+**Specific Slots** — Client-side mod which allows you to give every item its own slot in your inventory! Choose once where your sword, pickaxe, food and blocks belong, and empty slots will show you what is missing.
 
-![On the left you can see the Config Menu, and on the right is your inventory](https://cdn.modrinth.com/data/cached_images/04922cfb946cb0679f3f8cabd26cbe1e8437992c.png)
+![Showcase](img/banner.png)
 
-All configs are located in the ".minecraft/config/specific_slots/" folder.
-Detailed information can be found in the "Gallery" tab.
+These shadows are also shown right in your hotbar, and in chests, furnaces and other containers:
 
-# Development
+![Showcase](img/hotbar.png)
 
-| Minecraft Version | Mod Status |
-|----------|----------|
-| 1.20.4     | Work In Progress   |
-| 1.20.3     | Work In Progress   |
-| 1.20.2     | Work In Progress   |
-| 1.20-1     | Ready   |
-| 1.19.4     | Work In Progress   |
-| 1.19.3     | Work In Progress   |
-| 1.19-2     | Work In Progress   |
+## Shadow Styles
 
-# Credits
+There are three styles of shadows. The mod makes them by itself from the item, so **items from other mods work too!**
 
-Special thanks to ThePotatoKing55 and Thanos1716 for the 2D Blocks texture pack that are used for the mod textures, you can download theirs resource pack [here](https://github.com/Thanos1716/2d-block-item-resourcepack/releases).
+| Generated | Outline | Ghost |
+|:---:|:---:|:---:|
+| ![Generated style](img/style_generated.png) | ![Outline style](img/style_outline.png) | ![Ghost style](img/style_ghost.png) |
+| Dark silhouette with a few shades | Thin lines, like the icons of empty armor slots | The item itself, translucent and colorless |
 
-Can I upload this mod somewhere else? - No.
+## Profiles
+
+Mining, building or fighting? Make a profile for each of them! Press `K` to open the profiles screen.
+
+On this screen you can:
+- Create/Delete/Select/Change profiles
+- Set a profile as default, or assign it to the current world/server (it will be switched automatically when you join)
+- Pin a style and opacity to an individual profile
+- Export/Import a profile, so you share your profile to your friends as text
+- And etc.
+
+![Showcase](img/profiles.png)
+
+## Profile Editor
+
+Double click to an profile and open **Profile Editor Screen**! There you can take an item on the right and put it into a slot on the left. Hold the mouse button to fill several slots at once, or press `From Inventory` to copy everything you have now:
+
+![Showcase](img/editor.png)
+
+Armor and offhand slots can be changed too, their shadows will just replace the vanilla icons.
+
+Want to use any item in the slot? **Ctrl + click** it! The slot gets an eye icon, and any item will be fine there: only the shadow is left, so that you can disable slot warnings and sorting (see below about them).
+
+## Shadow Tuning
+
+Want lighter shadows or thicker outlines? You can change them on a special screen and see the result on all items at once:
+
+![Showcase](img/tuning_shadows.png)
+
+![Showcase](img/tuning_outlines.png)
+
+## Wrong Items and Sorting
+
+Items lying in someone else's slot can be highlighted, and their tooltip will tell which item should be there in this slot.
+
+The button in the corner will put everything back in place, and the number on it shows how many items can be moved. You can move the button with the middle mouse button and (in config menu) make it smaller or turn it off and sort with a key instead.
+
+Both of these features can be changed/disabled in mod's configuration screen, so don't worry if you don't like it.
+
+![Showcase](img/wrong_items.png)
+
+### Sorting of Picked Up Items
+
+The mod also can put every item you pick up right into its slot! It is **turned off by default**. Choose in the settings when items are moved: when you are standing (less issues on servers), or right away picking up.
+
+![Showcase](img/pickup_sorting.png)
+
+> [WARNING]
+> On servers it also has to be allowed separately with the `Allow On This Server` option. Some servers forbid automation, and some anti-cheats do not like inventory clicks, so check the rules first!
+
+## Configuration
+
+As said, every feature in this mod can be configured in the mod settings:
+
+![Settings screen](img/config.png)
+
+## Resource Packs
+
+Resource packs can replace the shadow of any item. It useful, if you want quite more details to your shadows.
+
+<details>
+<summary> Paths to the textures </summary>
+
+| Style | Path |
+|---|---|
+| Generated | `assets/specific_slots/textures/shadow/<namespace>/<item>.png` |
+| Outline | `assets/specific_slots/textures/outline/<namespace>/<item>.png` |
+
+For example, `assets/specific_slots/textures/outline/minecraft/diamond_sword.png`.
+
+or `assets/specific_slots/textures/outline/create/wrench.png`.
+
+!Only the transparency of the texture is used, the color is taken from the settings!
+
+</details>

@@ -1,36 +1,77 @@
 package net.lopymine.specificslots.client;
 
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.rendering.v1.TooltipComponentCallback;
-import net.lopymine.specificslots.gui.tooltip.TooltipComponents;
-import net.lopymine.specificslots.gui.tooltip.TooltipComponentsData;
-import net.lopymine.specificslots.gui.tooltip.WarningButtonTooltipComponent;
-import net.lopymine.specificslots.gui.tooltip.WarningTooltipData;
-import net.minecraft.client.gui.tooltip.OrderedTextTooltipComponent;
-import net.minecraft.client.gui.tooltip.TooltipComponent;
-import net.minecraft.text.Text;
+import net.lopymine.mossylib.utils.ScreenUtils;
+import net.lopymine.mossylib.loader.MossyLoader;
+import net.lopymine.mossylib.logger.MossyLogger;
+import net.lopymine.mossylib.toast.MossyToasts;
+import net.lopymine.specificslots.SpecificSlots;
+import net.lopymine.specificslots.config.SpecificSlotsConfig;
+import net.lopymine.specificslots.gui.*;
+import net.lopymine.specificslots.inventory.*;
+import net.lopymine.specificslots.profile.*;
+import net.lopymine.specificslots.render.SpecificSlotsPipelines;
+import net.lopymine.specificslots.resourcepack.SpecificSlotsReloadListener;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 
-import java.util.ArrayList;
-import java.util.List;
+public class SpecificSlotsClient {
 
-public class SpecificSlotsClient implements ClientModInitializer {
-    /**
-     * Runs the mod initializer on the client environment.
-     */
+	public static final MossyLogger LOGGER = SpecificSlots.LOGGER.extend("Client");
 
-    @Override
-    public void onInitializeClient() {
-        TooltipComponentCallback.EVENT.register(data -> {
-            if(data instanceof TooltipComponentsData components){
-                List<TooltipComponent> list = new ArrayList<>();
-                for(WarningTooltipData tooltipData : components.list()){
-                    list.add(new WarningButtonTooltipComponent(tooltipData.requiredItem(),tooltipData.providedItem(), tooltipData.index()));
-                }
-                if(list.size() > 4) list.add(new OrderedTextTooltipComponent(Text.of(". . .").asOrderedText()));
-                return new TooltipComponents(list);
-            }
-            return null;
-        });
-    }
+	public static void onInitializeClient() {
+		SpecificSlotsConfig.getInstance();
+		ProfileManager.getInstance();
+		SpecificSlotsPipelines.init();
+		MossyLoader.registerReloadListener(new SpecificSlotsReloadListener());
+		InventoryButtons.register();
+		LOGGER.info("{} Client Initialized", SpecificSlots.MOD_NAME);
+	}
 
+	public static void onJoin(Minecraft minecraft) {
+		ProfileManager manager = ProfileManager.getInstance();
+		manager.setServer(ServerInfo.capture(minecraft));
+		resetSorting();
+		Profile serverProfile = manager.getServerProfile();
+		if (serverProfile != null && SpecificSlotsConfig.getInstance().getMainConfig().isSwitchToastsEnabled()) {
+			MossyToasts.show(SpecificSlots.text("toast.%s_profile.title".formatted(ServerInfo.getPlace(manager.getServer()))), Component.literal(serverProfile.getName()));
+		}
+	}
+
+	public static void onDisconnect() {
+		ProfileManager.getInstance().setServer(null);
+		resetSorting();
+	}
+
+	private static void resetSorting() {
+		SortQueue.getInstance().stop();
+		PickupSorter.getInstance().onServerChanged();
+	}
+
+	public static void tick(Minecraft minecraft) {
+		SortQueue.getInstance().tick(minecraft);
+		PickupSorter.getInstance().tick(minecraft);
+		while (SpecificSlotsKeys.OPEN_PROFILES.consumeClick()) {
+			if (ScreenUtils.current() == null && minecraft.player != null) {
+				ScreenUtils.set(new ProfileCarouselScreen(null));
+			}
+		}
+		while (SpecificSlotsKeys.SORT_INVENTORY.consumeClick()) {
+			if (ScreenUtils.current() == null) {
+				InventorySorter.sort();
+			}
+		}
+		while (SpecificSlotsKeys.NEXT_PROFILE.consumeClick()) {
+			switchProfile(1);
+		}
+		while (SpecificSlotsKeys.PREVIOUS_PROFILE.consumeClick()) {
+			switchProfile(-1);
+		}
+	}
+
+	private static void switchProfile(int direction) {
+		Profile profile = ProfileManager.getInstance().cycleActive(direction);
+		if (profile != null && SpecificSlotsConfig.getInstance().getMainConfig().isSwitchToastsEnabled()) {
+			MossyToasts.show(SpecificSlots.text("toast.switched.title"), Component.literal(profile.getName()));
+		}
+	}
 }

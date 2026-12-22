@@ -1,34 +1,39 @@
 {
-  "schemaVersion": 1,
-  "id": "specificslots",
-  "version": "${version}",
-  "name": "Specific Slots",
-  "description": "Simple configuration of your inventory for items!",
-  "authors": [
-    "LopyMine [Code]",
-    "TanTanich [Textures]"
-  ],
-  "contact": {},
-  "license": "MIT",
-  "icon": "assets/specificslots/icon/icon.png",
-  "environment": "client",
-  "entrypoints": {
-    "client": [
-      "net.lopymine.specificslots.client.SpecificSlotsClient"
+    "schemaVersion": 1,
+    "id": "${mod_id}",
+    "version": "${mod_version}",
+    "name": "${mod_name}",
+    "description": "${mod_description}",
+    "authors": [
+        "${mod_authors}"
     ],
-    "main": [
-      "net.lopymine.specificslots.SpecificSlots"
-    ],
-    "modmenu": [
-      "net.lopymine.specificslots.modmenu.ModMenuIntegration"
-    ]
-  },
-  "mixins": [
-    "SpecificSlots.mixins.json"
-  ],
-  "depends": {
-    "fabricloader": ">=${loader_version}",
-    "fabric": "*",
-    "minecraft": "${minecraft_version}"
-  }
+    "contact": {
+        "homepage": "https://modrinth.com/mod/${github_mod_name}",
+        "issues": "https://github.com/${github_author}/${github_mod_name}/issues"
+    },
+    "license": "${mod_license}",
+    "icon": "icon/icon.png",
+    "environment": "${fabric_trick_side}",
+    "entrypoints": {
+        "main": [
+	        "net.lopymine.specificslots.entrypoint.FabricEntrypoint"
+        ],
+        "client": [
+	        "net.lopymine.specificslots.entrypoint.FabricClientEntrypoint"
+        ],
+        "modmenu": [
+	        "net.lopymine.specificslots.modmenu.ModMenuIntegration"
+        ]
+    },
+    "depends": {
+	    "mossylib": ">=${mossylib_version}",
+        "fabricloader": ">=${fabric_loader}",
+        "minecraft": ">=${minecraft}",
+        "java": ">=${java}",
+        "${fabric_api_id}": "*"
+    },
+	"accessWidener": "${fabric_trick_accesswidener_id}",
+	"mixins": [
+		"${fabric_trick_mixin_configs}"
+	]
 }

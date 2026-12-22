@@ -1,0 +1,22 @@
+package net.lopymine.specificslots.mixin;
+
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.gen.Accessor;
+
+@Mixin(AbstractContainerScreen.class)
+public interface AbstractContainerScreenAccessor {
+
+	@Accessor("leftPos")
+	int specificSlots$getLeftPos();
+
+	@Accessor("topPos")
+	int specificSlots$getTopPos();
+
+	@Accessor("imageWidth")
+	int specificSlots$getImageWidth();
+
+	@Accessor("imageHeight")
+	int specificSlots$getImageHeight();
+
+}
