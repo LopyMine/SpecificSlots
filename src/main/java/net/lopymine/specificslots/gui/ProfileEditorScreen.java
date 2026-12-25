@@ -32,6 +32,7 @@ public class ProfileEditorScreen extends Screen {
 
 	private static final Component CRAFTING_TITLE = Component.translatable("container.crafting");
 	private static final Identifier ANY_ITEM_ICON = SpecificSlots.id("icon/any_item");
+	private static final Identifier LOCKED_ICON = SpecificSlots.id("icon/locked");
 	private static final int INVENTORY_WIDTH = 176;
 	private static final int INVENTORY_HEIGHT = 166;
 	private static final int MAX_HISTORY = 64;
@@ -43,7 +44,7 @@ public class ProfileEditorScreen extends Screen {
 	private final Profile returnTo;
 	private final ProfileManager manager = ProfileManager.getInstance();
 	private final Item[] slots;
-	private final boolean[] anyItem;
+	private final SlotMode[] modes;
 	private final Deque<EditorState> undoHistory = new ArrayDeque<>();
 	private final Deque<EditorState> redoHistory = new ArrayDeque<>();
 	private final ItemCatalog catalog = new ItemCatalog();
@@ -56,7 +57,7 @@ public class ProfileEditorScreen extends Screen {
 	private Item carried;
 	private int paintButton = -1;
 	@Nullable
-	private Boolean paintedAnyItem;
+	private SlotMode paintedMode;
 	private int lastPainted = -1;
 	private int mouseX;
 	private int mouseY;
@@ -76,7 +77,7 @@ public class ProfileEditorScreen extends Screen {
 		this.created   = created;
 		this.returnTo  = returnTo;
 		this.slots     = profile.getItems();
-		this.anyItem   = profile.getAnyItemFlags();
+		this.modes     = profile.getModes();
 		this.name      = profile.getName();
 		this.slotViews = collectSlots();
 		this.picker.setItems(this.catalog.search(""));
@@ -234,17 +235,31 @@ public class ProfileEditorScreen extends Screen {
 		if (item != null) {
 			lines.addAll(getTooltipFromItem(this.minecraft, ProfilePanel.getStack(item)));
 		}
-		if (slot >= Profile.SIZE || item == null && !this.anyItem[slot]) {
+		SlotMode mode = this.modes[slot];
+		if (item == null && !this.hasModeIcon(slot)) {
 			return lines;
 		}
 		if (item != null) {
 			lines.add(Component.empty());
 		}
-		if (this.anyItem[slot]) {
+		if (mode == SlotMode.ANY_ITEM) {
 			lines.add(SpecificSlots.text("screen.editor.any_item").withStyle(ChatFormatting.AQUA));
+		} else if (mode == SlotMode.LOCKED) {
+			lines.add(SpecificSlots.text("screen.editor.locked").withStyle(ChatFormatting.GOLD));
 		}
-		lines.add(SpecificSlots.text(this.anyItem[slot] ? "screen.editor.any_item.disable" : "screen.editor.any_item.enable").withStyle(ChatFormatting.GRAY));
+		lines.add(SpecificSlots.text(mode == SlotMode.ANY_ITEM ? "screen.editor.any_item.disable" : "screen.editor.any_item.enable").withStyle(ChatFormatting.GRAY));
+		if (item != null) {
+			lines.add(SpecificSlots.text(mode == SlotMode.LOCKED ? "screen.editor.locked.disable" : "screen.editor.locked.enable").withStyle(ChatFormatting.GRAY));
+		}
 		return lines;
+	}
+
+	private boolean hasModeIcon(int slot) {
+		return switch (this.modes[slot]) {
+			case STRICT -> false;
+			case ANY_ITEM -> slot < Profile.SIZE || this.slots[slot] != null;
+			case LOCKED -> this.slots[slot] != null;
+		};
 	}
 
 	private void extractInventory(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int hoveredSlot) {
@@ -284,12 +299,16 @@ public class ProfileEditorScreen extends Screen {
 			if (item != null) {
 				graphics.item(ProfilePanel.getStack(item), slotX, slotY);
 			}
-			if (index < Profile.SIZE && this.anyItem[index]) {
+			if (this.hasModeIcon(index)) {
 				GuiDraw.push(graphics);
 				//? if <1.21.6 {
 				/*graphics.pose().translate(0.0F, 0.0F, 200.0F);
 				*///?}
-				GuiDraw.sprite(graphics, ANY_ITEM_ICON, slotX, slotY, 9, 7);
+				if (this.modes[index] == SlotMode.LOCKED) {
+					GuiDraw.sprite(graphics, LOCKED_ICON, slotX, slotY, 7, 8);
+				} else {
+					GuiDraw.sprite(graphics, ANY_ITEM_ICON, slotX, slotY, 9, 7);
+				}
 				GuiDraw.pop(graphics);
 			}
 			if (hovered) {
@@ -339,7 +358,9 @@ public class ProfileEditorScreen extends Screen {
 		if (slot >= 0) {
 			this.setFocused(null);
 			if (control && button == InputConstants.MOUSE_BUTTON_LEFT) {
-				this.toggleAnyItem(slot);
+				this.toggleMode(slot, SlotMode.ANY_ITEM);
+			} else if (control && button == InputConstants.MOUSE_BUTTON_RIGHT) {
+				this.toggleMode(slot, SlotMode.LOCKED);
 			} else {
 				this.clickSlot(slot, button, shift);
 			}
@@ -352,14 +373,25 @@ public class ProfileEditorScreen extends Screen {
 			if (button == InputConstants.MOUSE_BUTTON_LEFT && shift) {
 				this.putIntoFirstEmpty(item);
 			} else if (button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_MIDDLE) {
-				this.carried = item;
+				this.carried = item == this.carried ? null : item;
 			} else if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
 				this.carried = null;
 			}
 			return true;
 		}
 
+		if (this.carried != null && !this.isInsidePanels(mouseX, mouseY)) {
+			this.setFocused(null);
+			this.carried = null;
+			return true;
+		}
+
 		return this.picker.startScrolling(mouseX, mouseY);
+	}
+
+	private boolean isInsidePanels(double mouseX, double mouseY) {
+		boolean insideInventory = mouseX >= this.inventoryX && mouseX < this.inventoryX + INVENTORY_WIDTH && mouseY >= this.inventoryY && mouseY < this.inventoryY + INVENTORY_HEIGHT;
+		return insideInventory || this.picker.isInside(mouseX, mouseY);
 	}
 
 	private void clickSlot(int slot, int button, boolean shift) {
@@ -386,13 +418,13 @@ public class ProfileEditorScreen extends Screen {
 		}
 	}
 
-	private void toggleAnyItem(int slot) {
-		if (slot >= Profile.SIZE) {
+	private void toggleMode(int slot, SlotMode mode) {
+		if (mode == SlotMode.LOCKED && this.slots[slot] == null) {
 			return;
 		}
 		this.pushHistory();
-		this.anyItem[slot]  = !this.anyItem[slot];
-		this.paintedAnyItem = this.anyItem[slot];
+		this.paintedMode = this.modes[slot] == mode ? SlotMode.STRICT : mode;
+		this.modes[slot] = this.paintedMode;
 	}
 
 	private void startPainting(int button, int slot) {
@@ -412,10 +444,10 @@ public class ProfileEditorScreen extends Screen {
 		if (this.picker.drag(mouseY)) {
 			return true;
 		}
-		if (this.paintedAnyItem != null) {
+		if (this.paintedMode != null) {
 			int slot = this.getPanelSlot(mouseX, mouseY);
-			if (slot >= 0 && slot < Profile.SIZE) {
-				this.anyItem[slot] = this.paintedAnyItem;
+			if (slot >= 0 && (this.paintedMode != SlotMode.LOCKED || this.slots[slot] != null)) {
+				this.modes[slot] = this.paintedMode;
 			}
 			return true;
 		}
@@ -443,9 +475,9 @@ public class ProfileEditorScreen extends Screen {
 	//?} else {
 	/*public boolean mouseReleased(double mouseX, double mouseY, int button) {
 	*///?}
-		this.paintButton    = -1;
-		this.lastPainted    = -1;
-		this.paintedAnyItem = null;
+		this.paintButton = -1;
+		this.lastPainted = -1;
+		this.paintedMode = null;
 		this.picker.stopScrolling();
 		return super.mouseReleased(/*? if >=1.21.9 {*/event/*?} else {*//*mouseX, mouseY, button*//*?}*/);
 	}
@@ -527,16 +559,16 @@ public class ProfileEditorScreen extends Screen {
 	private void clearAll() {
 		this.pushHistory();
 		Arrays.fill(this.slots, null);
-		Arrays.fill(this.anyItem, false);
+		System.arraycopy(SlotMode.getDefaults(), 0, this.modes, 0, this.modes.length);
 	}
 
 	private EditorState captureState() {
-		return new EditorState(this.slots.clone(), this.anyItem.clone());
+		return new EditorState(this.slots.clone(), this.modes.clone());
 	}
 
 	private void restoreState(EditorState state) {
 		System.arraycopy(state.slots(), 0, this.slots, 0, this.slots.length);
-		System.arraycopy(state.anyItem(), 0, this.anyItem, 0, this.anyItem.length);
+		System.arraycopy(state.modes(), 0, this.modes, 0, this.modes.length);
 	}
 
 	private void pushHistory() {
@@ -567,9 +599,19 @@ public class ProfileEditorScreen extends Screen {
 		String trimmed = this.name.trim();
 		this.profile.setName(trimmed.isEmpty() ? this.manager.nextProfileName() : trimmed);
 		this.profile.setItems(this.slots);
-		this.profile.setAnyItemFlags(this.anyItem);
+		this.profile.setModes(this.getSavedModes());
 		this.manager.save(this.profile);
 		ScreenUtils.set(this.parent.select(this.profile));
+	}
+
+	private SlotMode[] getSavedModes() {
+		SlotMode[] saved = this.modes.clone();
+		for (int i = 0; i < saved.length; i++) {
+			if (saved[i] == SlotMode.LOCKED && this.slots[i] == null) {
+				saved[i] = SlotMode.getDefault(i);
+			}
+		}
+		return saved;
 	}
 
 	private void cancel() {
@@ -591,7 +633,7 @@ public class ProfileEditorScreen extends Screen {
 		return false;
 	}
 
-	private record EditorState(Item[] slots, boolean[] anyItem) {
+	private record EditorState(Item[] slots, SlotMode[] modes) {
 
 	}
 

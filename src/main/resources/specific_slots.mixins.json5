@@ -13,13 +13,18 @@
 		"AbstractContainerScreenMixin",
 		//?}
 		"ClientPacketListenerMixin",
+		"CreativeModeInventoryScreenMixin",
 		"CreativeSlotWrapperAccessor",
 		//? if >=1.21.6 {
 		"GuiItemRenderStateMixin",
 		"GuiRendererMixin",
-		//?}
+		//?} else {
+		/*"ItemStackMixin",
+		*///?}
 		"HudMixin",
-		"MinecraftMixin"
+		"MinecraftMixin",
+		"MultiPlayerGameModeMixin",
+		"SlotDragMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

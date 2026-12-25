@@ -7,15 +7,15 @@ import net.minecraft.world.item.*;
 
 public class SortPlanner {
 
-	public static List<Move> plan(Profile profile, Inventory inventory, boolean hotbarFirst) {
+	public static List<Move> plan(Profile profile, Inventory inventory, boolean hotbarFirst, boolean stackItems) {
 		ItemStack[] stacks = new ItemStack[Profile.SIZE];
 		for (int i = 0; i < Profile.SIZE; i++) {
 			stacks[i] = inventory.getItem(i);
 		}
-		return plan(profile.getItems(), profile.getAnyItemFlags(), stacks, hotbarFirst);
+		return plan(profile.getItems(), profile.getAnyItemFlags(), stacks, hotbarFirst, stackItems);
 	}
 
-	public static List<Move> plan(Item[] expected, boolean[] ignored, ItemStack[] stacks, boolean hotbarFirst) {
+	public static List<Move> plan(Item[] expected, boolean[] ignored, ItemStack[] stacks, boolean hotbarFirst, boolean stackItems) {
 		ItemStack[] simulated = stacks.clone();
 		List<Move> moves = new ArrayList<>();
 		for (int target : order(hotbarFirst)) {
@@ -32,12 +32,63 @@ public class SortPlanner {
 			simulated[source] = simulated[target];
 			simulated[target] = swap;
 		}
+		if (stackItems) {
+			planMerges(expected, ignored, simulated, hotbarFirst, moves);
+		}
 		return moves;
+	}
+
+	private static void planMerges(Item[] expected, boolean[] ignored, ItemStack[] stacks, boolean hotbarFirst, List<Move> moves) {
+		for (int target : order(hotbarFirst)) {
+			Item item = expected[target];
+			if (item == null || ignored[target] || !stacks[target].is(item)) {
+				continue;
+			}
+			int source;
+			while (stacks[target].getCount() < stacks[target].getMaxStackSize() && (source = findMergeSource(expected, ignored, stacks, target)) >= 0) {
+				Move move = new Move(source, target, true);
+				moves.add(move);
+				merge(stacks, move);
+			}
+		}
+	}
+
+	private static int findMergeSource(Item[] expected, boolean[] ignored, ItemStack[] stacks, int target) {
+		int best = -1;
+		for (int i = 0; i < stacks.length; i++) {
+			if (i == target || ignored[i] || expected[i] == expected[target] || !isSameItem(stacks[i], stacks[target])) {
+				continue;
+			}
+			if (best < 0 || stacks[i].getCount() < stacks[best].getCount()) {
+				best = i;
+			}
+		}
+		return best;
+	}
+
+	private static boolean isSameItem(ItemStack first, ItemStack second) {
+		//? if >=1.20.5 {
+		return ItemStack.isSameItemSameComponents(first, second);
+		//?} else {
+		/*return ItemStack.isSameItemSameTags(first, second);
+		*///?}
+	}
+
+	private static void merge(ItemStack[] stacks, Move move) {
+		ItemStack source = stacks[move.from()];
+		ItemStack target = stacks[move.to()];
+		int amount = Math.min(source.getCount(), target.getMaxStackSize() - target.getCount());
+		stacks[move.from()] = source.getCount() == amount ? ItemStack.EMPTY : source.copyWithCount(source.getCount() - amount);
+		stacks[move.to()]   = target.copyWithCount(target.getCount() + amount);
 	}
 
 	public static ItemStack[] apply(ItemStack[] stacks, List<Move> moves) {
 		ItemStack[] result = stacks.clone();
 		for (Move move : moves) {
+			if (move.merge()) {
+				merge(result, move);
+				continue;
+			}
 			ItemStack swap = result[move.from()];
 			result[move.from()] = result[move.to()];
 			result[move.to()] = swap;
@@ -69,7 +120,10 @@ public class SortPlanner {
 		return order;
 	}
 
-	public record Move(int from, int to) {
+	public record Move(int from, int to, boolean merge) {
 
+		public Move(int from, int to) {
+			this(from, to, false);
+		}
 	}
 }

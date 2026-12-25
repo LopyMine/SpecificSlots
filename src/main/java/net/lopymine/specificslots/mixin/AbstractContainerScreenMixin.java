@@ -56,7 +56,7 @@ public abstract class AbstractContainerScreenMixin<T extends AbstractContainerMe
 		return SlotTooltips.addExpectedItemLines(original, this.hoveredSlot);
 	}
 
-	@Inject(at = @At("TAIL"), method = "extractTooltip")
+	@Inject(at = @At("RETURN"), method = "extractTooltip")
 	private void renderReservedSlotTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
 		List<Component> lines = SlotTooltips.getReservedSlotLines(this.hoveredSlot, this.menu.getCarried());
 		if (lines != null) {

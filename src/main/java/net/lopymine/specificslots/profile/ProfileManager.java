@@ -195,6 +195,12 @@ public class ProfileManager {
 		this.saveState();
 	}
 
+	public void move(Profile profile, int index) {
+		if (this.profiles.remove(profile)) {
+			this.profiles.add(Math.max(0, Math.min(index, this.profiles.size())), profile);
+		}
+	}
+
 	public void delete(Profile profile) {
 		if (!this.profiles.remove(profile)) {
 			return;

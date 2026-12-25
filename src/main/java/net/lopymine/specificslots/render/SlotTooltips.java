@@ -5,7 +5,6 @@ import net.lopymine.specificslots.SpecificSlots;
 import net.lopymine.specificslots.config.SpecificSlotsConfig;
 import net.lopymine.specificslots.inventory.PlayerSlots;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.*;
@@ -29,7 +28,7 @@ public final class SlotTooltips {
 		List<Component> lines = new ArrayList<>(original);
 		lines.add(Component.empty());
 		lines.add(SpecificSlots.text("tooltip.slot_for").withStyle(ChatFormatting.RED));
-		lines.add(Component.literal(BuiltInRegistries.ITEM.getKey(expected).toString()).withStyle(ChatFormatting.RED));
+		lines.add(config.getHighlightConfig().getExpectedItemText().format(expected).withStyle(ChatFormatting.RED));
 		return lines;
 	}
 

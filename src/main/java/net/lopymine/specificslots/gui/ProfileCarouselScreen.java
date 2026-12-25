@@ -49,6 +49,19 @@ public class ProfileCarouselScreen extends Screen {
 	*///?}
 	private float velocity;
 
+	private final Map<Profile, Float> shifts = new HashMap<>();
+	@Nullable
+	private Profile lifted;
+	private boolean holding;
+	private int liftedFrom;
+	private float lift;
+	private long pressTime;
+	private double pressY;
+	private double heldX;
+	private double heldY;
+	private float grabX;
+	private float grabY;
+
 	private final List<CardStop> stops = new ArrayList<>();
 	private int centerX;
 	private int centerY;
@@ -66,6 +79,7 @@ public class ProfileCarouselScreen extends Screen {
 	private ActionButton previewButton;
 	private ActionButton doneButton;
 	private OpacitySlider opacitySlider;
+	private MarkerButton defaultOpacityMarker;
 	private Button previousButton;
 	private Button nextButton;
 
@@ -87,6 +101,8 @@ public class ProfileCarouselScreen extends Screen {
 
 	@Override
 	protected void init() {
+		this.drop();
+		this.lifted   = null;
 		this.pressed  = false;
 		this.dragging = false;
 
@@ -142,6 +158,7 @@ public class ProfileCarouselScreen extends Screen {
 
 		int sliderWidth = Math.round(ProfilePanel.WIDTH * this.stops.get(0).scale());
 		this.opacitySlider = this.addRenderableWidget(new OpacitySlider(this.centerX - sliderWidth / 2, this.sliderY, sliderWidth, this::changeOpacity, this::saveOpacity));
+		this.defaultOpacityMarker = this.addRenderableWidget(new MarkerButton(button -> this.resetOpacity()));
 
 		this.previousButton = this.addRenderableWidget(new ArrowButton("previous", SpecificSlots.text("screen.profiles.previous"), button -> this.navigate(-1)));
 		this.nextButton     = this.addRenderableWidget(new ArrowButton("next", SpecificSlots.text("screen.profiles.next"), button -> this.navigate(1)));
@@ -217,6 +234,9 @@ public class ProfileCarouselScreen extends Screen {
 		this.styleButton.setTooltip(Tooltip.create(SpecificSlots.text(pinned ? "screen.profiles.style.pinned" : "screen.profiles.style.global")));
 		this.opacitySlider.setOpacity(look.opacity());
 		this.opacitySlider.setTooltip(Tooltip.create(SpecificSlots.text(pinned ? "screen.profiles.opacity.pinned" : "screen.profiles.opacity.global")));
+		this.opacitySlider.placeMarker(this.defaultOpacityMarker, getDefaultOpacity(look.style()));
+		Widgets.setVisible(this.opacitySlider, present);
+		Widgets.setVisible(this.defaultOpacityMarker, present);
 		this.pinButton.active = present;
 		this.pinButton.setIcon(pinned ? "pin" : "pin_off");
 		this.pinButton.setMessage(SpecificSlots.text(pinned ? "screen.profiles.unpin" : "screen.profiles.pin"));
@@ -301,41 +321,169 @@ public class ProfileCarouselScreen extends Screen {
 
 		for (CardEntry entry : entries) {
 			Profile profile = profiles.get(entry.index());
-			CardTransform transform = this.getTransform(entry.offset());
-			int hovered = Math.abs(entry.offset()) < 0.5F && !this.dragging ? this.getHoveredSlot(transform, mouseX, mouseY) : -1;
-			boolean pinned = profile.getStyle() != null;
-
+			if (profile == this.lifted) {
+				this.extractGap(graphics, this.getTransform(entry.offset()));
+				continue;
+			}
+			CardTransform transform = this.getTransform(entry.offset() + this.shifts.getOrDefault(profile, 0.0F));
+			this.extractCard(graphics, profile, transform, Math.abs(entry.offset()) < 0.5F && !this.dragging && this.lifted == null, mouseX, mouseY);
+		}
+		if (this.lifted != null) {
 			GuiDraw.push(graphics);
-			GuiDraw.translate(graphics, transform.x(), transform.y());
-			GuiDraw.scale(graphics, transform.scale(), transform.scale());
-			GuiDraw.translate(graphics, -ProfilePanel.WIDTH / 2.0F, -ProfilePanel.HEIGHT / 2.0F);
-
-			Component name = Component.literal(this.font.plainSubstrByWidth(profile.getName(), ProfilePanel.WIDTH - (pinned ? 32 : 16)));
-			ShadowLook shadows = this.previewShadows ? ShadowLook.of(profile) : null;
-			ProfilePanel.draw(graphics, this.font, profile.getItems(), name, 0, 0, shadows, hovered);
-			if (pinned) {
-				int size = ActionButton.ICON_SIZE;
-				GuiDraw.sprite(graphics, SpecificSlots.id("icon/pin"), ProfilePanel.WIDTH - 7 - size, (17 - size) / 2 + 1, size, size);
-			}
-			double cardMouseX = (mouseX - transform.x()) / transform.scale() + ProfilePanel.WIDTH / 2.0;
-			double cardMouseY = (mouseY - transform.y()) / transform.scale() + ProfilePanel.HEIGHT / 2.0;
-			List<Component> tooltip = this.extractBadges(graphics, profile, transform.fade(), cardMouseX, cardMouseY);
-			if (transform.dim() > 0.01F) {
-				graphics.fill(1, 1, ProfilePanel.WIDTH - 1, ProfilePanel.HEIGHT - 1, Argb.color(Math.round(transform.dim() * 255.0F), 0, 0, 0));
-			}
-
+			//? if <1.21.6 {
+			/*graphics.pose().translate(0.0F, 0.0F, 200.0F);
+			*///?}
+			this.extractCard(graphics, this.lifted, this.getLiftedTransform(), false, mouseX, mouseY);
 			GuiDraw.pop(graphics);
+		}
+	}
 
-			if (!tooltip.isEmpty() && !this.dragging) {
-				GuiDraw.tooltip(graphics, this.font, tooltip, mouseX, mouseY);
-			}
-			if (hovered >= 0) {
-				Item item = profile.getItem(hovered);
-				if (item != null) {
-					GuiDraw.itemTooltip(graphics, this.font, ProfilePanel.getStack(item), mouseX, mouseY);
-				}
+	private void extractGap(GuiGraphicsExtractor graphics, CardTransform transform) {
+		GuiDraw.push(graphics);
+		GuiDraw.translate(graphics, transform.x(), transform.y());
+		GuiDraw.scale(graphics, transform.scale(), transform.scale());
+		GuiDraw.translate(graphics, -ProfilePanel.WIDTH / 2.0F, -ProfilePanel.HEIGHT / 2.0F);
+		graphics.fill(0, 0, ProfilePanel.WIDTH, ProfilePanel.HEIGHT, Argb.color(Math.round(this.lift * 80.0F), 0, 0, 0));
+		graphics.outline(0, 0, ProfilePanel.WIDTH, ProfilePanel.HEIGHT, Argb.color(Math.round(this.lift * 140.0F), 255, 255, 255));
+		GuiDraw.pop(graphics);
+	}
+
+	private void extractCard(GuiGraphicsExtractor graphics, Profile profile, CardTransform transform, boolean interactive, int mouseX, int mouseY) {
+		int hovered = interactive ? this.getHoveredSlot(transform, mouseX, mouseY) : -1;
+		boolean pinned = profile.getStyle() != null;
+
+		GuiDraw.push(graphics);
+		GuiDraw.translate(graphics, transform.x(), transform.y());
+		GuiDraw.scale(graphics, transform.scale(), transform.scale());
+		GuiDraw.translate(graphics, -ProfilePanel.WIDTH / 2.0F, -ProfilePanel.HEIGHT / 2.0F);
+
+		Component name = Component.literal(this.font.plainSubstrByWidth(profile.getName(), ProfilePanel.WIDTH - (pinned ? 32 : 16)));
+		ShadowLook shadows = this.previewShadows ? ShadowLook.of(profile) : null;
+		ProfilePanel.draw(graphics, this.font, profile.getItems(), name, 0, 0, shadows, hovered);
+		if (pinned) {
+			int size = ActionButton.ICON_SIZE;
+			GuiDraw.sprite(graphics, SpecificSlots.id("icon/pin"), ProfilePanel.WIDTH - 7 - size, (17 - size) / 2 + 1, size, size);
+		}
+		double cardMouseX = (mouseX - transform.x()) / transform.scale() + ProfilePanel.WIDTH / 2.0;
+		double cardMouseY = (mouseY - transform.y()) / transform.scale() + ProfilePanel.HEIGHT / 2.0;
+		List<Component> tooltip = this.extractBadges(graphics, profile, transform.fade(), cardMouseX, cardMouseY);
+		if (transform.dim() > 0.01F) {
+			graphics.fill(1, 1, ProfilePanel.WIDTH - 1, ProfilePanel.HEIGHT - 1, Argb.color(Math.round(transform.dim() * 255.0F), 0, 0, 0));
+		}
+
+		GuiDraw.pop(graphics);
+
+		if (interactive && tooltip.isEmpty() && this.manager.size() > 1 && this.isInsideHeader(transform, mouseX, mouseY)) {
+			tooltip = List.of(SpecificSlots.text("screen.profiles.move.tooltip").withStyle(ChatFormatting.GRAY));
+		}
+		if (interactive && !tooltip.isEmpty()) {
+			GuiDraw.tooltip(graphics, this.font, tooltip, mouseX, mouseY);
+		}
+		if (hovered >= 0) {
+			Item item = profile.getItem(hovered);
+			if (item != null) {
+				GuiDraw.itemTooltip(graphics, this.font, ProfilePanel.getStack(item), mouseX, mouseY);
 			}
 		}
+	}
+
+	private CardTransform getLiftedTransform() {
+		CardTransform slot = this.getTransform(this.manager.indexOf(this.lifted) - this.position);
+		int raise = 6;
+		float scale = this.getLiftedScale();
+		return new CardTransform(Mth.lerp(this.lift, slot.x(), this.getLiftedX()), Mth.lerp(this.lift, slot.y(), (float) this.heldY - this.grabY * scale - raise), Mth.lerp(this.lift, slot.scale(), scale), Mth.lerp(this.lift, slot.dim(), 0.0F), slot.fade() * (1.0F - this.lift));
+	}
+
+	private float getLiftedScale() {
+		return this.stops.get(0).scale() * 0.85F;
+	}
+
+	private float getLiftedX() {
+		return (float) this.heldX - this.grabX * this.getLiftedScale();
+	}
+
+	private void tryLift() {
+		long holdTime = 300L;
+		if (!this.pressed || this.dragging || this.holding || this.manager.size() < 2 || Util.getMillis() - this.pressTime < holdTime) {
+			return;
+		}
+		CardTransform transform = this.getTransform(this.pressedCard - this.position);
+		this.lifted     = this.manager.getProfiles().get(this.pressedCard);
+		this.liftedFrom = this.pressedCard;
+		this.holding    = true;
+		this.lift       = 0.0F;
+		this.grabX      = (float) (this.pressX - transform.x()) / transform.scale();
+		this.grabY      = (float) (this.pressY - transform.y()) / transform.scale();
+		this.selected   = this.pressedCard;
+		this.shifts.clear();
+		this.updateButtons();
+	}
+
+	private void updateLifted(float delta) {
+		this.shifts.replaceAll((profile, shift) -> shift * (float) Math.exp(-delta * 14.0F));
+		if (this.lifted == null) {
+			return;
+		}
+		float target = this.holding ? 1.0F : 0.0F;
+		this.lift += (target - this.lift) * (1.0F - (float) Math.exp(-delta * 14.0F));
+		if (!this.holding) {
+			if (this.lift < 0.01F) {
+				this.lifted = null;
+			}
+			return;
+		}
+
+		float x = this.getLiftedX();
+		float edge = this.width * 0.15F;
+		float cardsPerSecond = 3.0F;
+		if (x < edge) {
+			this.position -= delta * cardsPerSecond * Math.min(1.0F, (edge - x) / edge);
+		} else if (x > this.width - edge) {
+			this.position += delta * cardsPerSecond * Math.min(1.0F, (x - this.width + edge) / edge);
+		}
+		this.position = Mth.clamp(this.position, 0.0F, this.manager.size() - 1.0F);
+
+		while (this.selected < this.manager.size() - 1 && x > this.getBorder(this.selected)) {
+			this.moveLifted(1);
+		}
+		while (this.selected > 0 && x < this.getBorder(this.selected - 1)) {
+			this.moveLifted(-1);
+		}
+	}
+
+	private float getBorder(int index) {
+		return (this.getTransform(index - this.position).x() + this.getTransform(index + 1 - this.position).x()) / 2.0F;
+	}
+
+	private void moveLifted(int direction) {
+		Profile neighbour = this.manager.getProfiles().get(this.selected + direction);
+		this.shifts.merge(neighbour, (float) direction, Float::sum);
+		this.selected += direction;
+		this.manager.move(this.lifted, this.selected);
+		this.updateButtons();
+	}
+
+	private void drop() {
+		if (!this.holding) {
+			return;
+		}
+		this.holding = false;
+		this.pressed = false;
+		if (this.selected != this.liftedFrom) {
+			this.manager.saveState();
+		}
+	}
+
+	private void cancelMove() {
+		while (this.selected != this.liftedFrom) {
+			this.moveLifted(this.selected < this.liftedFrom ? 1 : -1);
+		}
+		this.drop();
+	}
+
+	private boolean isInsideHeader(CardTransform transform, double mouseX, double mouseY) {
+		int headerHeight = 17;
+		return this.isInsideCard(transform, mouseX, mouseY) && (mouseY - transform.y()) / transform.scale() + ProfilePanel.HEIGHT / 2.0 < headerHeight;
 	}
 
 	private List<CardEntry> getVisibleCards() {
@@ -485,7 +633,9 @@ public class ProfileCarouselScreen extends Screen {
 		long now = Util.getMillis();
 		float delta = this.lastFrame < 0L ? 0.0F : Math.min(0.1F, (now - this.lastFrame) / 1000.0F);
 		this.lastFrame = now;
-		if (this.dragging) {
+		this.tryLift();
+		this.updateLifted(delta);
+		if (this.dragging || this.holding) {
 			return;
 		}
 		float difference = this.selected - this.position;
@@ -576,10 +726,17 @@ public class ProfileCarouselScreen extends Screen {
 			SpecificSlotsShadowsConfig shadows = SpecificSlotsConfig.getInstance().getShadowsConfig();
 			shadows.setOpacity(shadows.getShadowStyle(), opacity);
 		}
-		if (!this.previewShadows) {
-			this.previewShadows = true;
-			this.updateButtons();
-		}
+		this.previewShadows = true;
+		this.updateButtons();
+	}
+
+	private void resetOpacity() {
+		this.changeOpacity(getDefaultOpacity(ShadowLook.of(this.getSelectedProfile()).style()));
+		this.saveOpacity();
+	}
+
+	private static float getDefaultOpacity(ShadowStyle style) {
+		return SpecificSlotsShadowsConfig.getNewInstance().get().getOpacity(style);
 	}
 
 	private void saveOpacity() {
@@ -703,6 +860,11 @@ public class ProfileCarouselScreen extends Screen {
 		this.dragging      = false;
 		this.pressedCard   = card;
 		this.pressX        = mouseX;
+		this.pressY        = mouseY;
+		this.pressTime     = Util.getMillis();
+		this.heldX         = mouseX;
+		this.heldY         = mouseY;
+		this.lifted        = null;
 		this.pressPosition = this.position;
 		this.lastDragX     = mouseX;
 		this.lastDragTime  = Util.getMillis();
@@ -714,6 +876,7 @@ public class ProfileCarouselScreen extends Screen {
 	//? if >=1.21.9 {
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
 		double mouseX = event.x();
+		double mouseY = event.y();
 		if (!this.pressed) {
 			return super.mouseDragged(event, dx, dy);
 		}
@@ -723,6 +886,11 @@ public class ProfileCarouselScreen extends Screen {
 			return super.mouseDragged(mouseX, mouseY, button, dx, dy);
 		}
 	*///?}
+		this.heldX = mouseX;
+		this.heldY = mouseY;
+		if (this.holding) {
+			return true;
+		}
 		double moved = mouseX - this.pressX;
 		if (!this.dragging && Math.abs(moved) > 3.0) {
 			this.dragging = true;
@@ -764,6 +932,10 @@ public class ProfileCarouselScreen extends Screen {
 			return super.mouseReleased(mouseX, mouseY, button);
 		}
 	*///?}
+		if (this.holding) {
+			this.drop();
+			return true;
+		}
 		this.pressed = false;
 		if (!this.dragging) {
 			if (this.pressedCard != this.selected) {
@@ -818,6 +990,12 @@ public class ProfileCarouselScreen extends Screen {
 		boolean copy = Screen.isCopy(key);
 		boolean paste = Screen.isPaste(key);
 	*///?}
+		if (this.holding) {
+			if (key == InputConstants.KEY_ESCAPE) {
+				this.cancelMove();
+			}
+			return true;
+		}
 		if (left || key == InputConstants.KEY_A) {
 			this.navigate(-1);
 			return true;
@@ -843,6 +1021,12 @@ public class ProfileCarouselScreen extends Screen {
 			return true;
 		}
 		return super.keyPressed(/*? if >=1.21.9 {*/event/*?} else {*//*key, scanCode, modifiers*//*?}*/);
+	}
+
+	@Override
+	public void removed() {
+		this.drop();
+		super.removed();
 	}
 
 	@Override

@@ -55,6 +55,9 @@ public class SlotOverlayRenderer {
 	}
 
 	public static void renderShadow(GuiGraphicsExtractor graphics, Item item, int x, int y, ShadowLook look) {
+		if (look.opacity() <= 0.0F) {
+			return;
+		}
 		GhostStyle ghostStyle = look.style().getGhostStyle();
 		if (ghostStyle != null && GhostItemRenderer.draw(graphics, item, x, y, ghostStyle, look.opacity())) {
 			return;
@@ -64,8 +67,7 @@ public class SlotOverlayRenderer {
 		if (sprite == null) {
 			return;
 		}
-		SpecificSlotsShadowsConfig config = SpecificSlotsConfig.getInstance().getShadowsConfig();
-		int shadowColor = outline ? config.getOutlineConfig().getColor() : config.getShadowColor();
+		int shadowColor = outline ? SpecificSlotsConfig.getInstance().getShadowsConfig().getOutlineConfig().getColor() : ShadowTextures.getInstance().getTint(item);
 		int color = Argb.color(Mth.clamp(Math.round(look.opacity() * 255.0F), 0, 255), shadowColor);
 		GuiDraw.texture(graphics, sprite.atlas(), x, y, sprite.u(), sprite.v(), 16, 16, sprite.size(), sprite.size(), sprite.textureSize(), sprite.textureSize(), color);
 	}

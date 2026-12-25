@@ -1,13 +1,14 @@
 package net.lopymine.specificslots.gui.widget;
 
 import java.util.List;
-import lombok.Getter;
+import lombok.*;
 import net.lopymine.specificslots.SpecificSlots;
 import net.lopymine.specificslots.render.GuiDraw;
 import net.minecraft.client.gui.*;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
+import org.jetbrains.annotations.Nullable;
 
 public class ItemGrid {
 
@@ -16,6 +17,9 @@ public class ItemGrid {
 	private final ItemRenderer renderer;
 	@Getter
 	private List<Item> items = List.of();
+	@Setter
+	@Nullable
+	private Item selected;
 
 	private int panelX;
 	private int panelY;
@@ -75,6 +79,9 @@ public class ItemGrid {
 			if (index == hovered) {
 				GuiDraw.slotHighlightFront(graphics, x + 1, y + 1);
 			}
+			if (this.items.get(index) == this.selected) {
+				graphics.outline(x, y, CELL, CELL, 0xFFFFFFFF);
+			}
 		}
 
 		if (this.items.isEmpty()) {
@@ -123,9 +130,12 @@ public class ItemGrid {
 		this.draggingScroller = false;
 	}
 
+	public boolean isInside(double mouseX, double mouseY) {
+		return mouseX >= this.panelX && mouseX < this.panelX + this.panelWidth && mouseY >= this.panelY && mouseY < this.panelY + this.panelHeight;
+	}
+
 	public boolean scroll(double mouseX, double mouseY, double amount) {
-		boolean inside = mouseX >= this.panelX && mouseX < this.panelX + this.panelWidth && mouseY >= this.panelY && mouseY < this.panelY + this.panelHeight;
-		if (!inside || amount == 0.0) {
+		if (!this.isInside(mouseX, mouseY) || amount == 0.0) {
 			return false;
 		}
 		this.scrollRow -= (int) Math.signum(amount);

@@ -39,7 +39,7 @@ public class SortQueue {
 			return;
 		}
 		List<Move> moves = InventorySorter.planActive();
-		if (moves.isEmpty() || !SlotSwapper.swap(player, moves.get(0).from(), moves.get(0).to())) {
+		if (moves.isEmpty() || !SlotSwapper.apply(player, moves.get(0))) {
 			this.stop();
 			return;
 		}

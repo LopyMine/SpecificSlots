@@ -82,6 +82,16 @@ public final class GuiDraw {
 		*///?}
 	}
 
+	public static void checker(GuiGraphicsExtractor graphics, int x0, int y0, int x1, int y1) {
+		int cell = 3;
+		for (int y = y0; y < y1; y += cell) {
+			for (int x = x0; x < x1; x += cell) {
+				boolean light = ((x - x0) / cell + (y - y0) / cell) % 2 == 0;
+				graphics.fill(x, y, Math.min(x + cell, x1), Math.min(y + cell, y1), light ? 0xFFA6A6A6 : 0xFF8B8B8B);
+			}
+		}
+	}
+
 	public static void push(GuiGraphicsExtractor graphics) {
 		//? if >=1.21.6 {
 		graphics.pose().pushMatrix();

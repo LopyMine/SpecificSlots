@@ -3,6 +3,7 @@ package net.lopymine.specificslots.inventory;
 import java.util.List;
 import net.lopymine.mossylib.utils.ScreenUtils;
 import net.lopymine.specificslots.config.SpecificSlotsConfig;
+import net.lopymine.specificslots.config.sub.SpecificSlotsSortingConfig;
 import net.lopymine.specificslots.inventory.SortPlanner.Move;
 import net.lopymine.specificslots.profile.*;
 import net.minecraft.client.Minecraft;
@@ -22,10 +23,11 @@ public class InventorySorter {
 		Minecraft minecraft = Minecraft.getInstance();
 		LocalPlayer player = minecraft.player;
 		Profile profile = ProfileManager.getInstance().getActiveProfile();
-		if (player == null || profile == null) {
+		if (player == null || profile == null || !SpecificSlotsConfig.getInstance().getMainConfig().isModEnabled()) {
 			return List.of();
 		}
-		return SortPlanner.plan(profile, player.getInventory(), SpecificSlotsConfig.getInstance().getSortingConfig().isHotbarFirst());
+		SpecificSlotsSortingConfig config = SpecificSlotsConfig.getInstance().getSortingConfig();
+		return SortPlanner.plan(profile, player.getInventory(), config.isHotbarFirst(), config.isStackItems());
 	}
 
 	public static int sort() {

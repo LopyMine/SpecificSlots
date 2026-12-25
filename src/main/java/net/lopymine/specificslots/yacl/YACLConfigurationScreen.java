@@ -32,11 +32,43 @@ public class YACLConfigurationScreen {
 		SpecificSlotsConfig defConfig = SpecificSlotsConfig.getNewInstance();
 		SpecificSlotsConfig config = SpecificSlotsConfig.getInstance();
 
-		return SimpleYACLScreen.startBuilder(SpecificSlots.MOD_ID, parent, config::saveAsync)
+		Screen screen = SimpleYACLScreen.startBuilder(SpecificSlots.MOD_ID, parent, config::saveAsync)
 				.categories(getGeneralCategory(defConfig, config))
 				.categories(getShadowsCategory(defConfig.getShadowsConfig(), config.getShadowsConfig()))
 				.categories(getHighlightCategory(defConfig.getHighlightConfig(), config.getHighlightConfig()))
 				.build();
+		if (screen instanceof YACLScreen yaclScreen) {
+			trackDependencies(new OptionDependencies(yaclScreen));
+		}
+		return screen;
+	}
+
+	private static void trackDependencies(OptionDependencies options) {
+		ProfileManager manager = ProfileManager.getInstance();
+		boolean onServer = manager.getServer() != null && !manager.getServer().world();
+		options.when(() -> options.isEnabled("mod_enabled"),
+						"switch_toasts_enabled", "sort_button_mode", "sort_button_only_when_needed", "reset_sort_button_position", "hotbar_first", "stack_items", "auto_sort_mode", "auto_sort_in_inventory", "auto_sort_on_server",
+						"shadow_mode", "show_under_wrong_items", "hotbar_shadows_enabled", "container_shadows_enabled", "reserved_slot_tooltip_enabled",
+						"palette_mode", "shadow_color", "shadow_opacity", "split_mode", "smooth_blocks", "shadow_resolution", "tune_shadows", "regenerate_shadows",
+						"outline_color", "outline_opacity", "outline_detail", "tune_outlines", "ghost_style", "ghost_opacity",
+						"highlight_enabled", "highlight_style", "highlight_color", "highlight_opacity", "expected_item_tooltip_enabled", "expected_item_text")
+				.when(() -> !options.is("sort_button_mode", SortButtonMode.DISABLED), "sort_button_only_when_needed", "reset_sort_button_position")
+				.when(() -> !options.is("auto_sort_mode", AutoSortMode.DISABLED), "auto_sort_in_inventory", "auto_sort_on_server")
+				.when(() -> onServer, "auto_sort_on_server")
+				.when(() -> isStyleUsed(options, ShadowMode.GENERATED), "palette_mode", "shadow_color", "split_mode", "smooth_blocks", "tune_shadows")
+				.when(() -> isStyleUsed(options, ShadowMode.OUTLINE), "outline_color", "outline_detail", "tune_outlines")
+				.when(() -> isStyleUsed(options, ShadowMode.GENERATED) || isStyleUsed(options, ShadowMode.OUTLINE), "shadow_resolution", "regenerate_shadows")
+				.when(() -> options.is("palette_mode", PaletteMode.GRADIENT), "shadow_color")
+				.when(() -> options.is("shadow_mode", ShadowMode.GENERATED), "shadow_opacity")
+				.when(() -> options.is("shadow_mode", ShadowMode.OUTLINE), "outline_opacity")
+				.when(() -> options.is("shadow_mode", ShadowMode.GHOST), "ghost_style", "ghost_opacity")
+				.when(() -> options.isEnabled("highlight_enabled"), "highlight_style", "highlight_color", "highlight_opacity")
+				.when(() -> options.isEnabled("expected_item_tooltip_enabled"), "expected_item_text")
+				.track();
+	}
+
+	private static boolean isStyleUsed(OptionDependencies options, ShadowMode mode) {
+		return options.is("shadow_mode", mode) || ProfileManager.getInstance().getProfiles().stream().anyMatch(profile -> profile.getStyle() != null && profile.getStyle().getMode() == mode);
 	}
 
 	private static SimpleCategory getGeneralCategory(SpecificSlotsConfig defConfig, SpecificSlotsConfig config) {
@@ -64,7 +96,6 @@ public class YACLConfigurationScreen {
 
 	private static SimpleGroup getSortingGroup(SpecificSlotsSortingConfig defConfig, SpecificSlotsSortingConfig config) {
 		ProfileManager manager = ProfileManager.getInstance();
-		boolean onServer = manager.getServer() != null && !manager.getServer().world();
 		return SimpleGroup.startBuilder("sorting").options(
 				SimpleOption.<SortButtonMode>startBuilder("sort_button_mode")
 						.withBinding(defConfig.getSortButtonMode(), config::getSortButtonMode, config::setSortButtonMode, false)
@@ -78,6 +109,10 @@ public class YACLConfigurationScreen {
 						.withBinding(defConfig.isHotbarFirst(), config::isHotbarFirst, config::setHotbarFirst, false)
 						.withController()
 						.withDescription(SimpleContent.NONE),
+				SimpleOption.<Boolean>startBuilder("stack_items")
+						.withBinding(defConfig.isStackItems(), config::isStackItems, config::setStackItems, false)
+						.withController()
+						.withDescription(SimpleContent.NONE),
 				SimpleOption.<AutoSortMode>startBuilder("auto_sort_mode")
 						.withBinding(defConfig.getAutoSortMode(), config::getAutoSortMode, config::setAutoSortMode, false)
 						.withController(AutoSortMode.class)
@@ -89,7 +124,6 @@ public class YACLConfigurationScreen {
 				SimpleOption.<Boolean>startBuilder("auto_sort_on_server")
 						.withBinding(false, manager::isAutoSortAllowed, manager::setAutoSortAllowed, false)
 						.withController()
-						.custom(builder -> builder.available(onServer))
 						.withDescription(SimpleContent.NONE)
 		).options(
 				SimpleOption.startButtonBuilder("reset_sort_button_position", (screen, option) -> {
@@ -126,21 +160,13 @@ public class YACLConfigurationScreen {
 								.withDescription(SimpleContent.NONE)
 				))
 				.groups(SimpleGroup.startBuilder("generated").options(
-						colorOption("shadow_color", defConfig.getShadowColor(), config::getShadowColor, config::setShadowColor),
+						SimpleOption.<PaletteMode>startBuilder("palette_mode")
+								.withBinding(defConfig.getPaletteConfig().getMode(), config.getPaletteConfig()::getMode, config.getPaletteConfig()::setMode, false)
+								.withController(PaletteMode.class)
+								.withDescription(SimpleContent.NONE),
+						colorOption("shadow_color", defConfig.getPaletteConfig().getColor(), config.getPaletteConfig()::getColor, config.getPaletteConfig()::setColor),
 						SimpleOption.<Float>startBuilder("shadow_opacity")
 								.withBinding(defConfig.getShadowOpacity(), config::getShadowOpacity, config::setShadowOpacity, false)
-								.withController(0.05F, 1.0F, 0.05F, true, PERCENT_FORMATTER)
-								.withDescription(SimpleContent.NONE),
-						SimpleOption.<Float>startBuilder("transparent_threshold")
-								.withBinding(defConfig.getTransparentThreshold(), config::getTransparentThreshold, config::setTransparentThreshold, false)
-								.withController(0.0F, 1.0F, 0.01F, true, PERCENT_FORMATTER)
-								.withDescription(SimpleContent.NONE),
-						SimpleOption.<Float>startBuilder("light_threshold")
-								.withBinding(defConfig.getLightThreshold(), config::getLightThreshold, config::setLightThreshold, false)
-								.withController(0.0F, 1.0F, 0.01F, true, PERCENT_FORMATTER)
-								.withDescription(SimpleContent.NONE),
-						SimpleOption.<Float>startBuilder("medium_threshold")
-								.withBinding(defConfig.getMediumThreshold(), config::getMediumThreshold, config::setMediumThreshold, false)
 								.withController(0.0F, 1.0F, 0.01F, true, PERCENT_FORMATTER)
 								.withDescription(SimpleContent.NONE),
 						SimpleOption.<ShadowSplitMode>startBuilder("split_mode")
@@ -167,7 +193,7 @@ public class YACLConfigurationScreen {
 						colorOption("outline_color", defConfig.getOutlineConfig().getColor(), config.getOutlineConfig()::getColor, config.getOutlineConfig()::setColor),
 						SimpleOption.<Float>startBuilder("outline_opacity")
 								.withBinding(defConfig.getOutlineConfig().getOpacity(), config.getOutlineConfig()::getOpacity, config.getOutlineConfig()::setOpacity, false)
-								.withController(0.05F, 1.0F, 0.05F, true, PERCENT_FORMATTER)
+								.withController(0.0F, 1.0F, 0.01F, true, PERCENT_FORMATTER)
 								.withDescription(SimpleContent.NONE),
 						SimpleOption.<Float>startBuilder("outline_detail")
 								.withBinding(defConfig.getOutlineConfig().getDetail(), config.getOutlineConfig()::getDetail, config.getOutlineConfig()::setDetail, false)
@@ -185,7 +211,7 @@ public class YACLConfigurationScreen {
 								.withDescription(SimpleContent.NONE),
 						SimpleOption.<Float>startBuilder("ghost_opacity")
 								.withBinding(defConfig.getGhostOpacity(), config::getGhostOpacity, config::setGhostOpacity, false)
-								.withController(0.05F, 1.0F, 0.05F, true, PERCENT_FORMATTER)
+								.withController(0.0F, 1.0F, 0.01F, true, PERCENT_FORMATTER)
 								.withDescription(SimpleContent.NONE)
 				));
 	}
@@ -204,11 +230,15 @@ public class YACLConfigurationScreen {
 						colorOption("highlight_color", defConfig.getHighlightColor(), config::getHighlightColor, config::setHighlightColor),
 						SimpleOption.<Float>startBuilder("highlight_opacity")
 								.withBinding(defConfig.getHighlightOpacity(), config::getHighlightOpacity, config::setHighlightOpacity, false)
-								.withController(0.05F, 1.0F, 0.05F, true, PERCENT_FORMATTER)
+								.withController(0.0F, 1.0F, 0.01F, true, PERCENT_FORMATTER)
 								.withDescription(SimpleContent.NONE),
 						SimpleOption.<Boolean>startBuilder("expected_item_tooltip_enabled")
 								.withBinding(defConfig.isExpectedItemTooltipEnabled(), config::isExpectedItemTooltipEnabled, config::setExpectedItemTooltipEnabled, false)
 								.withController()
+								.withDescription(SimpleContent.NONE),
+						SimpleOption.<ExpectedItemText>startBuilder("expected_item_text")
+								.withBinding(defConfig.getExpectedItemText(), config::getExpectedItemText, config::setExpectedItemText, false)
+								.withController(ExpectedItemText.class)
 								.withDescription(SimpleContent.NONE)
 				));
 	}

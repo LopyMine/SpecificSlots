@@ -19,6 +19,7 @@ public class SpecificSlotsSortingConfig {
 			option("sort_button_position", SortButtonPosition.DEFAULT, SortButtonPosition.CODEC, SpecificSlotsSortingConfig::getSortButtonPosition),
 			option("sort_button_only_when_needed", true, Codec.BOOL, SpecificSlotsSortingConfig::isSortButtonOnlyWhenNeeded),
 			option("hotbar_first", true, Codec.BOOL, SpecificSlotsSortingConfig::isHotbarFirst),
+			option("stack_items", true, Codec.BOOL, SpecificSlotsSortingConfig::isStackItems),
 			option("auto_sort_mode", AutoSortMode.DISABLED, AutoSortMode.CODEC, SpecificSlotsSortingConfig::getAutoSortMode),
 			option("auto_sort_in_inventory", true, Codec.BOOL, SpecificSlotsSortingConfig::isAutoSortInInventory)
 	).apply(instance, SpecificSlotsSortingConfig::new));
@@ -27,6 +28,7 @@ public class SpecificSlotsSortingConfig {
 	private SortButtonPosition sortButtonPosition;
 	private boolean sortButtonOnlyWhenNeeded;
 	private boolean hotbarFirst;
+	private boolean stackItems;
 	private AutoSortMode autoSortMode;
 	private boolean autoSortInInventory;
 

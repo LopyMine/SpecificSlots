@@ -9,10 +9,6 @@ import org.jetbrains.annotations.Nullable;
 
 public class ShadowGenerator {
 
-	public static final int LIGHT = 51;
-	public static final int MEDIUM = 102;
-	public static final int DARK = 153;
-
 	@Nullable
 	public static ItemTones analyze(NativeImage source, boolean blockLight) {
 		int width = source.getWidth();
@@ -50,9 +46,9 @@ public class ShadowGenerator {
 			if (!mask[i]) {
 				continue;
 			}
-			int level = settings.levelOf(positions[i]);
-			if (level > 0) {
-				ImagePixels.set(result, i % width, i / width, Argb.color(level, 255, 255, 255));
+			int shade = settings.shadeOf(positions[i]);
+			if (Argb.alpha(shade) > 0) {
+				ImagePixels.set(result, i % width, i / width, shade);
 			}
 		}
 		return result;

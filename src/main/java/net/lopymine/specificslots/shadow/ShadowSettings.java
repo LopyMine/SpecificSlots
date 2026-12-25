@@ -1,33 +1,23 @@
 package net.lopymine.specificslots.shadow;
 
-import java.util.Arrays;
+import java.util.List;
 import net.lopymine.specificslots.config.*;
-import net.lopymine.specificslots.config.sub.SpecificSlotsShadowsConfig;
+import net.lopymine.specificslots.config.sub.*;
 import net.minecraft.util.Mth;
 
-public record ShadowSettings(float transparent, float light, float medium, ShadowSplitMode splitMode, boolean smoothBlocks, float outlineDetail) {
+public record ShadowSettings(List<Float> thresholds, List<Integer> shades, ShadowSplitMode splitMode, boolean smoothBlocks, float outlineDetail) {
 
 	public static ShadowSettings fromConfig() {
 		SpecificSlotsShadowsConfig config = SpecificSlotsConfig.getInstance().getShadowsConfig();
-		float[] thresholds = {
-				Mth.clamp(config.getTransparentThreshold(), 0.0F, 1.0F),
-				Mth.clamp(config.getLightThreshold(), 0.0F, 1.0F),
-				Mth.clamp(config.getMediumThreshold(), 0.0F, 1.0F)
-		};
-		Arrays.sort(thresholds);
-		return new ShadowSettings(thresholds[0], thresholds[1], thresholds[2], config.getSplitMode(), config.isSmoothBlocks(), Mth.clamp(config.getOutlineConfig().getDetail(), 0.0F, 1.0F));
+		SpecificSlotsPaletteConfig palette = config.getPaletteConfig();
+		return new ShadowSettings(palette.getThresholds(), palette.getTextureShades(), config.getSplitMode(), config.isSmoothBlocks(), Mth.clamp(config.getOutlineConfig().getDetail(), 0.0F, 1.0F));
 	}
 
-	public int levelOf(float position) {
-		if (position < this.transparent) {
-			return 0;
+	public int shadeOf(float position) {
+		int index = 0;
+		while (index < this.thresholds.size() && position >= this.thresholds.get(index)) {
+			index++;
 		}
-		if (position < this.light) {
-			return ShadowGenerator.LIGHT;
-		}
-		if (position < this.medium) {
-			return ShadowGenerator.MEDIUM;
-		}
-		return ShadowGenerator.DARK;
+		return this.shades.get(index);
 	}
 }

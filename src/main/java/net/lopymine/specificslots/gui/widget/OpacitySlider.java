@@ -4,7 +4,7 @@ import net.lopymine.specificslots.SpecificSlots;
 import net.lopymine.specificslots.render.GuiDraw;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
-import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.components.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -15,7 +15,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 
 public class OpacitySlider extends AbstractSliderButton {
 
-	public static final float MIN = 0.05F;
 	public static final int HEIGHT = 12;
 
 	private static final Identifier ICON = SpecificSlots.id("icon/opacity");
@@ -35,19 +34,28 @@ public class OpacitySlider extends AbstractSliderButton {
 		this.onChange = onChange;
 		this.onSave   = onSave;
 		int gap = 4;
-		int iconSpace = ActionButton.ICON_SIZE + gap;
-		this.setX(x + iconSpace);
-		this.setWidth(width - iconSpace - Minecraft.getInstance().font.width("100%") - gap);
+		int side = Math.max(ActionButton.ICON_SIZE, Minecraft.getInstance().font.width("100%")) + gap;
+		this.setX(x + side);
+		this.setWidth(width - side * 2);
 		this.updateMessage();
 	}
 
+	public void placeMarker(MarkerButton marker, float opacity) {
+		int handleWidth = 8;
+		int handleX = this.getX() + (int) (opacity * (this.getWidth() - handleWidth));
+		Component message = SpecificSlots.text("screen.profiles.opacity.default", Math.round(opacity * 100.0F));
+		marker.setPosition(handleX + (handleWidth - MarkerButton.WIDTH) / 2, this.getY() + this.getHeight());
+		marker.setMessage(message);
+		marker.setTooltip(Tooltip.create(message));
+	}
+
 	public void setOpacity(float opacity) {
-		this.value = Mth.clamp((opacity - MIN) / (1.0F - MIN), 0.0F, 1.0F);
+		this.value = Mth.clamp(opacity, 0.0F, 1.0F);
 		this.updateMessage();
 	}
 
 	private float getOpacity() {
-		return Math.round((MIN + this.value * (1.0F - MIN)) * 100.0) / 100.0F;
+		return Math.round(this.value * 100.0) / 100.0F;
 	}
 
 	private int getPercent() {

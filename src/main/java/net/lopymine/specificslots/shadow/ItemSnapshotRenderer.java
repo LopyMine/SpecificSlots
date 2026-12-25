@@ -9,6 +9,8 @@ import java.nio.ByteBuffer;
 import java.util.*;
 import java.util.function.Consumer;
 import lombok.Getter;
+import net.lopymine.mossylib.logger.MossyLogger;
+import net.lopymine.specificslots.SpecificSlots;
 import net.lopymine.specificslots.utils.ImagePixels;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.*;
@@ -16,6 +18,7 @@ import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.*;
 import org.joml.Vector4f;
 
@@ -38,6 +41,8 @@ import com.mojang.blaze3d.textures.*;
 
 public class ItemSnapshotRenderer implements AutoCloseable {
 
+	private static final MossyLogger LOGGER = SpecificSlots.LOGGER.extend("Snapshots");
+
 	private final int columns;
 	@Getter
 	private final int cellSize;
@@ -47,7 +52,6 @@ public class ItemSnapshotRenderer implements AutoCloseable {
 	private final GpuTexture depthTexture;
 	private final GpuTextureView depthTextureView;
 	private final SubmitNodeStorage submitNodeStorage = new SubmitNodeStorage();
-	private final PoseStack poseStack = new PoseStack();
 	//? if >=26.1 {
 	private final Projection projection = new Projection();
 	private final ProjectionMatrixBuffer projectionMatrixBuffer = new ProjectionMatrixBuffer("specific_slots_items");
@@ -107,57 +111,62 @@ public class ItemSnapshotRenderer implements AutoCloseable {
 		boolean[] blockLight = new boolean[items.size()];
 
 		for (int i = 0; i < items.size() && i < this.capacity(); i++) {
-			ItemStack stack = new ItemStack(items.get(i));
-			stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, false);
+			try {
+				ItemStack stack = new ItemStack(items.get(i));
+				stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, false);
 
-			TrackingItemStackRenderState state = new TrackingItemStackRenderState();
-			minecraft.getItemModelResolver().updateForTopItem(state, stack, ItemDisplayContext.GUI, minecraft.level, minecraft.player, 0);
-			blockLight[i] = state.usesBlockLight();
+				TrackingItemStackRenderState state = new TrackingItemStackRenderState();
+				minecraft.getItemModelResolver().updateForTopItem(state, stack, ItemDisplayContext.GUI, minecraft.level, minecraft.player, 0);
+				blockLight[i] = state.usesBlockLight();
 
-			int left = (i % this.columns) * this.cellSize;
-			int top = (i / this.columns) * this.cellSize;
-			int bottom = top + this.cellSize;
+				int left = (i % this.columns) * this.cellSize;
+				int top = (i / this.columns) * this.cellSize;
+				int bottom = top + this.cellSize;
 
-			this.poseStack.pushPose();
-			this.poseStack.translate(left + this.cellSize / 2.0F, top + this.cellSize / 2.0F, 0.0F);
-			this.poseStack.scale(this.cellSize, -this.cellSize, this.cellSize);
-			//? if >=26.4 {
-			/*RenderPass.RenderArea area = new RenderPass.RenderArea(left, this.textureSize - bottom, this.cellSize, this.cellSize);
-			*///?} else {
-			RenderSystem.enableScissorForRenderTypeDraws(left, this.textureSize - bottom, this.cellSize, this.cellSize);
-			//?}
-			lighting.setupFor(state.usesBlockLight() ? Lighting.Entry.ITEMS_3D : Lighting.Entry.ITEMS_FLAT);
-			state.submit(this.poseStack, storage, 15728880, OverlayTexture.NO_OVERLAY, 0);
+				PoseStack poseStack = new PoseStack();
+				poseStack.translate(left + this.cellSize / 2.0F, top + this.cellSize / 2.0F, 0.0F);
+				poseStack.scale(this.cellSize, -this.cellSize, this.cellSize);
+				//? if >=26.4 {
+				/*RenderPass.RenderArea area = new RenderPass.RenderArea(left, this.textureSize - bottom, this.cellSize, this.cellSize);
+				*///?} else {
+				RenderSystem.enableScissorForRenderTypeDraws(left, this.textureSize - bottom, this.cellSize, this.cellSize);
+				//?}
+				lighting.setupFor(state.usesBlockLight() ? Lighting.Entry.ITEMS_3D : Lighting.Entry.ITEMS_FLAT);
+				state.submit(poseStack, storage, 15728880, OverlayTexture.NO_OVERLAY, 0);
 
-			//? if >=26.3 {
-			try (
-					FeatureRenderDispatcher.PreparedFrame frame = dispatcher.prepareFrame(storage);
-					//? if >=26.4 {
-					/*RenderPass renderPass = encoder.createRenderPass(() -> "Specific Slots item snapshot", RenderPassLayouts.COLOR_DEPTH, this.textureView, Optional.empty(), this.depthTextureView, OptionalDouble.empty(), area)
-					*///?} else {
-					RenderPass renderPass = encoder.createRenderPass(() -> "Specific Slots item snapshot", this.textureView, Optional.empty(), this.depthTextureView, OptionalDouble.empty())
-					//?}
-			) {
-				RenderSystem.bindDefaultUniforms(renderPass);
-				FeatureRenderDispatcher.renderAllFeatures(renderPass, frame);
+				//? if >=26.3 {
+				try (
+						FeatureRenderDispatcher.PreparedFrame frame = dispatcher.prepareFrame(storage);
+						//? if >=26.4 {
+						/*RenderPass renderPass = encoder.createRenderPass(() -> "Specific Slots item snapshot", RenderPassLayouts.COLOR_DEPTH, this.textureView, Optional.empty(), this.depthTextureView, OptionalDouble.empty(), area)
+						*///?} else {
+						RenderPass renderPass = encoder.createRenderPass(() -> "Specific Slots item snapshot", this.textureView, Optional.empty(), this.depthTextureView, OptionalDouble.empty())
+						//?}
+				) {
+					RenderSystem.bindDefaultUniforms(renderPass);
+					FeatureRenderDispatcher.renderAllFeatures(renderPass, frame);
+				}
+				//?} else {
+				/*RenderSystem.outputColorTextureOverride = this.textureView;
+				RenderSystem.outputDepthTextureOverride = this.depthTextureView;
+				//? if >=26.2 {
+				dispatcher.renderAllFeatures(storage);
+				//?} else {
+				/^dispatcher.renderAllFeatures();
+				minecraft.renderBuffers().bufferSource().endBatch();
+				^///?}
+				*///?}
+			} catch (Exception e) {
+				LOGGER.error("Failed to render {}", BuiltInRegistries.ITEM.getKey(items.get(i)), e);
+			} finally {
+				//? if <26.3 {
+				/*RenderSystem.outputColorTextureOverride = null;
+				RenderSystem.outputDepthTextureOverride = null;
+				*///?}
+				//? if <26.4 {
+				RenderSystem.disableScissorForRenderTypeDraws();
+				//?}
 			}
-			//?} else {
-			/*RenderSystem.outputColorTextureOverride = this.textureView;
-			RenderSystem.outputDepthTextureOverride = this.depthTextureView;
-			//? if >=26.2 {
-			dispatcher.renderAllFeatures(storage);
-			//?} else {
-			/^dispatcher.renderAllFeatures();
-			minecraft.renderBuffers().bufferSource().endBatch();
-			^///?}
-			RenderSystem.outputColorTextureOverride = null;
-			RenderSystem.outputDepthTextureOverride = null;
-			*///?}
-
-			//? if <26.4 {
-			RenderSystem.disableScissorForRenderTypeDraws();
-			//?}
-			this.poseStack.popPose();
 		}
 
 		RenderSystem.restoreProjectionMatrix();
@@ -226,15 +235,20 @@ import com.mojang.blaze3d.vertex.*;
 import java.util.*;
 import java.util.function.Consumer;
 import lombok.Getter;
+import net.lopymine.mossylib.logger.MossyLogger;
+import net.lopymine.specificslots.SpecificSlots;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.*;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
 public class ItemSnapshotRenderer implements AutoCloseable {
+
+	private static final MossyLogger LOGGER = SpecificSlots.LOGGER.extend("Snapshots");
 
 	@Nullable
 	private static RenderTarget capturingTarget;
@@ -284,34 +298,37 @@ public class ItemSnapshotRenderer implements AutoCloseable {
 		this.target.bindWrite(true);
 		capturingTarget = this.target;
 
-		PoseStack poseStack = new PoseStack();
 		boolean[] blockLight = new boolean[items.size()];
 		for (int i = 0; i < items.size() && i < this.capacity(); i++) {
-			ItemStack stack = new ItemStack(items.get(i));
-			BakedModel model = minecraft.getItemRenderer().getModel(stack, minecraft.level, minecraft.player, 0);
-			blockLight[i] = model.usesBlockLight();
+			try {
+				ItemStack stack = new ItemStack(items.get(i));
+				BakedModel model = minecraft.getItemRenderer().getModel(stack, minecraft.level, minecraft.player, 0);
+				blockLight[i] = model.usesBlockLight();
 
-			int left = (i % this.columns) * this.cellSize;
-			int top = (i / this.columns) * this.cellSize;
+				int left = (i % this.columns) * this.cellSize;
+				int top = (i / this.columns) * this.cellSize;
 
-			poseStack.pushPose();
-			poseStack.translate(left + this.cellSize / 2.0F, top + this.cellSize / 2.0F, 0.0F);
-			//? if >=1.20.5 {
-			/^poseStack.mulPose(new Matrix4f().scaling(1.0F, -1.0F, 1.0F));
-			^///?} else {
-			/^poseStack.mulPoseMatrix(new Matrix4f().scaling(1.0F, -1.0F, 1.0F));
-			^///?}
-			poseStack.scale(this.cellSize, this.cellSize, this.cellSize);
-			if (blockLight[i]) {
-				Lighting.setupFor3DItems();
-			} else {
-				Lighting.setupForFlatItems();
+				PoseStack poseStack = new PoseStack();
+				poseStack.translate(left + this.cellSize / 2.0F, top + this.cellSize / 2.0F, 0.0F);
+				//? if >=1.20.5 {
+				/^poseStack.mulPose(new Matrix4f().scaling(1.0F, -1.0F, 1.0F));
+				^///?} else {
+				/^poseStack.mulPoseMatrix(new Matrix4f().scaling(1.0F, -1.0F, 1.0F));
+				^///?}
+				poseStack.scale(this.cellSize, this.cellSize, this.cellSize);
+				if (blockLight[i]) {
+					Lighting.setupFor3DItems();
+				} else {
+					Lighting.setupForFlatItems();
+				}
+				RenderSystem.enableScissor(left, this.textureSize - top - this.cellSize, this.cellSize, this.cellSize);
+				minecraft.getItemRenderer().extractRenderState(stack, ItemDisplayContext.GUI, false, poseStack, bufferSource, 15728880, OverlayTexture.NO_OVERLAY, model);
+				bufferSource.endBatch();
+			} catch (Exception e) {
+				LOGGER.error("Failed to render {}", BuiltInRegistries.ITEM.getKey(items.get(i)), e);
+			} finally {
+				RenderSystem.disableScissor();
 			}
-			RenderSystem.enableScissor(left, this.textureSize - top - this.cellSize, this.cellSize, this.cellSize);
-			minecraft.getItemRenderer().extractRenderState(stack, ItemDisplayContext.GUI, false, poseStack, bufferSource, 15728880, OverlayTexture.NO_OVERLAY, model);
-			bufferSource.endBatch();
-			RenderSystem.disableScissor();
-			poseStack.popPose();
 		}
 
 		Lighting.setupFor3DItems();

@@ -8,6 +8,7 @@ import lombok.Getter;
 import net.lopymine.mossylib.logger.MossyLogger;
 import net.lopymine.specificslots.SpecificSlots;
 import net.lopymine.specificslots.config.*;
+import net.lopymine.specificslots.config.sub.SpecificSlotsPaletteConfig;
 import net.lopymine.specificslots.shadow.ItemSnapshotRenderer.Snapshot;
 import net.lopymine.specificslots.shadow.OutlineGenerator.OutlineTones;
 import net.lopymine.specificslots.shadow.ShadowGenerator.ItemTones;
@@ -26,6 +27,7 @@ public class ShadowTextures {
 	private final Map<Item, ShadowSprite> sprites = new IdentityHashMap<>();
 	private final Map<Item, ItemTones> tones = new IdentityHashMap<>();
 	private final Set<Item> empty = Collections.newSetFromMap(new IdentityHashMap<>());
+	private final Set<Item> overridden = Collections.newSetFromMap(new IdentityHashMap<>());
 	private final Set<Item> queue = new LinkedHashSet<>();
 	private final Set<Item> inFlight = Collections.newSetFromMap(new IdentityHashMap<>());
 	private final List<ShadowAtlasPage> pages = new ArrayList<>();
@@ -52,6 +54,11 @@ public class ShadowTextures {
 	@Nullable
 	public ShadowSprite get(Item item) {
 		return this.getOrRequest(this.sprites, item);
+	}
+
+	public int getTint(Item item) {
+		SpecificSlotsPaletteConfig palette = SpecificSlotsConfig.getInstance().getShadowsConfig().getPaletteConfig();
+		return palette.isTintable() || this.overridden.contains(item) ? palette.getShade(palette.getShadeCount() - 1) : 0xFFFFFF;
 	}
 
 	@Nullable
@@ -148,6 +155,7 @@ public class ShadowTextures {
 		this.sprites.clear();
 		this.tones.clear();
 		this.empty.clear();
+		this.overridden.clear();
 		this.queue.clear();
 		this.inFlight.clear();
 		this.pages.forEach(ShadowAtlasPage::close);
@@ -177,6 +185,7 @@ public class ShadowTextures {
 			iterator.remove();
 			NativeImage shadow = this.loadOverride("shadow", item, this.resolution);
 			if (shadow != null) {
+				this.overridden.add(item);
 				this.storeShadow(item, shadow);
 			}
 			NativeImage outline = this.loadOverride("outline", item, OutlineGenerator.SIZE);

@@ -41,7 +41,7 @@ public class LegacyProfilesImporter {
 				copy(object.getAsJsonArray("inventory"), slots, Profile.HOTBAR_SIZE, Profile.SIZE - Profile.HOTBAR_SIZE);
 
 				String fileName = file.getFileName().toString();
-				Profile profile = new Profile(UUID.randomUUID().toString(), fileName.substring(0, fileName.length() - ".json".length()), slots, List.of(), null, null);
+				Profile profile = new Profile(UUID.randomUUID().toString(), fileName.substring(0, fileName.length() - ".json".length()), slots, SlotMode.getDefaults(), null, null);
 				if (!profile.getRawSlots().stream().allMatch(String::isEmpty)) {
 					JsonElement json = Profile.CODEC.encodeStart(JsonOps.INSTANCE, profile).getOrThrow();
 					Files.writeString(profilesDirectory.resolve(profile.getId() + ".json"), gson.toJson(json), StandardCharsets.UTF_8);

@@ -16,11 +16,8 @@ public class SpecificSlotsShadowsConfig {
 
 	public static final Codec<SpecificSlotsShadowsConfig> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			option("shadow_mode", ShadowMode.GHOST, ShadowMode.CODEC, SpecificSlotsShadowsConfig::getShadowMode),
-			option("shadow_color", 0x000000, Codec.INT, SpecificSlotsShadowsConfig::getShadowColor),
 			option("shadow_opacity", 1.0F, Codec.FLOAT, SpecificSlotsShadowsConfig::getShadowOpacity),
-			option("transparent_threshold", 0.15F, Codec.FLOAT, SpecificSlotsShadowsConfig::getTransparentThreshold),
-			option("light_threshold", 0.5F, Codec.FLOAT, SpecificSlotsShadowsConfig::getLightThreshold),
-			option("medium_threshold", 0.75F, Codec.FLOAT, SpecificSlotsShadowsConfig::getMediumThreshold),
+			option("palette", SpecificSlotsPaletteConfig.getNewInstance(), SpecificSlotsPaletteConfig.CODEC, SpecificSlotsShadowsConfig::getPaletteConfig),
 			option("split_mode", ShadowSplitMode.PIXELS, ShadowSplitMode.CODEC, SpecificSlotsShadowsConfig::getSplitMode),
 			option("smooth_blocks", false, Codec.BOOL, SpecificSlotsShadowsConfig::isSmoothBlocks),
 			option("shadow_resolution", ShadowResolution.SCREEN, ShadowResolution.CODEC, SpecificSlotsShadowsConfig::getShadowResolution),
@@ -34,11 +31,8 @@ public class SpecificSlotsShadowsConfig {
 	).apply(instance, SpecificSlotsShadowsConfig::new));
 
 	private ShadowMode shadowMode;
-	private int shadowColor;
 	private float shadowOpacity;
-	private float transparentThreshold;
-	private float lightThreshold;
-	private float mediumThreshold;
+	private SpecificSlotsPaletteConfig paletteConfig;
 	private ShadowSplitMode splitMode;
 	private boolean smoothBlocks;
 	private ShadowResolution shadowResolution;

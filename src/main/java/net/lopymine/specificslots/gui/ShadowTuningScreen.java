@@ -2,6 +2,7 @@ package net.lopymine.specificslots.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
+import java.util.function.*;
 import net.lopymine.mossylib.utils.ScreenUtils;
 import net.lopymine.specificslots.SpecificSlots;
 import net.lopymine.specificslots.config.*;
@@ -9,6 +10,7 @@ import net.lopymine.specificslots.config.sub.*;
 import net.lopymine.specificslots.gui.widget.*;
 import net.lopymine.specificslots.render.*;
 import net.lopymine.specificslots.shadow.ShadowTextures;
+import net.lopymine.specificslots.utils.Argb;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.*;
@@ -31,13 +33,12 @@ public class ShadowTuningScreen extends Screen {
 	private final Runnable onReturn;
 	private final SpecificSlotsShadowsConfig config = SpecificSlotsConfig.getInstance().getShadowsConfig();
 	private final SpecificSlotsOutlineConfig outline = this.config.getOutlineConfig();
-	private final float[] values;
-	private final float[] originalValues;
+	private final SpecificSlotsPaletteConfig palette = this.config.getPaletteConfig();
+	private final SpecificSlotsPaletteConfig originalPalette = this.palette.copy();
 	private final ShadowSplitMode originalSplitMode;
 	private final boolean originalSmoothBlocks;
 	private final ShadowResolution originalResolution;
 	private final int originalOutlineColor;
-	private final float originalOutlineOpacity;
 	private final float originalOutlineDetail;
 	private final ItemCatalog catalog = new ItemCatalog();
 	private final List<Item> allItems;
@@ -47,13 +48,13 @@ public class ShadowTuningScreen extends Screen {
 	private String query = "";
 	@Nullable
 	private Item previewItem;
+	@Nullable
+	private Item selectedItem;
 	private int requestedEpoch = -1;
 
 	private int previewX;
 	private int frameTop;
 	private int frameHeight;
-	private int swatchX;
-	private int swatchY;
 
 	public ShadowTuningScreen(@Nullable Screen parent, ShadowStyle style) {
 		this(parent, style, null);
@@ -61,19 +62,16 @@ public class ShadowTuningScreen extends Screen {
 
 	public ShadowTuningScreen(@Nullable Screen parent, ShadowStyle style, @Nullable Runnable onReturn) {
 		super(SpecificSlots.text("screen.tuning.title"));
-		this.parent                 = parent;
-		this.onReturn               = onReturn;
-		this.values                 = new float[]{this.config.getTransparentThreshold(), this.config.getLightThreshold(), this.config.getMediumThreshold()};
-		this.originalValues         = this.values.clone();
-		this.originalSplitMode      = this.config.getSplitMode();
-		this.originalSmoothBlocks   = this.config.isSmoothBlocks();
-		this.originalResolution     = this.config.getShadowResolution();
-		this.originalOutlineColor   = this.outline.getColor();
-		this.originalOutlineOpacity = this.outline.getOpacity();
-		this.originalOutlineDetail  = this.outline.getDetail();
-		this.style                  = style == ShadowStyle.OUTLINE ? ShadowStyle.OUTLINE : ShadowStyle.GENERATED;
-		this.allItems               = this.catalog.search("");
-		this.previewItem            = this.allItems.isEmpty() ? null : this.allItems.get(0);
+		this.parent                = parent;
+		this.onReturn              = onReturn;
+		this.originalSplitMode     = this.config.getSplitMode();
+		this.originalSmoothBlocks  = this.config.isSmoothBlocks();
+		this.originalResolution    = this.config.getShadowResolution();
+		this.originalOutlineColor  = this.outline.getColor();
+		this.originalOutlineDetail = this.outline.getDetail();
+		this.style                 = style == ShadowStyle.OUTLINE ? ShadowStyle.OUTLINE : ShadowStyle.GENERATED;
+		this.allItems              = this.catalog.search("");
+		this.previewItem           = this.allItems.isEmpty() ? null : this.allItems.get(0);
 		this.grid.setItems(this.allItems);
 	}
 
@@ -87,8 +85,10 @@ public class ShadowTuningScreen extends Screen {
 		int controlGap = 4;
 		int controlWidth = Math.min(130, (this.width - margin * 2 - controlGap * 3) / 4);
 		int controlStep = controlWidth + controlGap;
-		int controlsLeft = (this.width - (controlWidth * 4 + controlGap * 3)) / 2;
 		boolean generated = this.style == ShadowStyle.GENERATED;
+		int spectrumY = controlsY + 51;
+		int controls = generated ? 4 : 3;
+		int controlsLeft = (this.width - (controlStep * controls - controlGap)) / 2;
 		this.addRenderableWidget(Button.builder(SpecificSlots.text("screen.tuning.style", this.style.getText()), button -> this.switchStyle())
 				.bounds(controlsLeft, controlsY, controlWidth, 20)
 				.tooltip(Tooltip.create(SpecificSlots.text("screen.tuning.style.tooltip")))
@@ -96,12 +96,14 @@ public class ShadowTuningScreen extends Screen {
 		if (generated) {
 			this.addGeneratedControls(controlsLeft + controlStep, controlsY, controlWidth, controlStep);
 			int sliderWidth = Math.min(this.width - margin * 2, 360);
-			this.addRenderableWidget(new SpectrumSlider((this.width - sliderWidth) / 2, controlsY + 27, sliderWidth, this.values, this::applyValues));
+			int sliderX = (this.width - sliderWidth) / 2;
+			this.addPaletteControls(sliderX, controlsY + 24, sliderWidth);
+			this.addRenderableWidget(new SpectrumSlider(sliderX, spectrumY, sliderWidth, this.palette));
 		} else {
 			this.addOutlineControls(controlsLeft + controlStep, controlsY, controlWidth, controlStep);
 		}
 
-		this.frameTop    = controlsY + (generated ? 62 : 26);
+		this.frameTop    = generated ? spectrumY + SpectrumSlider.getHeight(this.palette) + 5 : controlsY + 26;
 		this.frameHeight = Math.max(50, this.height - 32 - this.frameTop);
 		int columns = Mth.clamp((this.width - margin * 2 - previewWidth - gap - 22) / 18, 5, 20);
 		int gridWidth = ItemGrid.getPanelWidth(columns);
@@ -165,6 +167,87 @@ public class ShadowTuningScreen extends Screen {
 		this.addRenderableWidget(resolution);
 	}
 
+	private void addPaletteControls(int x, int y, int width) {
+		int gap = 2;
+		int size = 20;
+		int step = size + gap;
+		int swatchesX = x + width - SpecificSlotsPaletteConfig.MAX_SHADES * step + gap;
+		int addX = swatchesX - gap - step;
+		int removeX = addX - step;
+		boolean gradient = this.palette.getMode() == PaletteMode.GRADIENT;
+		this.addRenderableWidget(Button.builder(SpecificSlots.text("screen.tuning.palette", this.palette.getMode().getText()), button -> {
+			this.palette.setMode(gradient ? PaletteMode.STATIC : PaletteMode.GRADIENT);
+			this.rebuildWidgets();
+		}).bounds(x, y, removeX - gap - x, size).tooltip(Tooltip.create(SpecificSlots.text("modmenu.option.palette_mode.description"))).build());
+
+		Button removeButton = Button.builder(Component.literal("-"), button -> {
+			this.palette.removeNarrowestShade();
+			this.rebuildWidgets();
+		}).bounds(removeX, y, size, size).tooltip(Tooltip.create(SpecificSlots.text("screen.tuning.palette.remove"))).build();
+		removeButton.active = this.palette.canRemoveShade();
+		this.addRenderableWidget(removeButton);
+		Button addButton = Button.builder(Component.literal("+"), button -> {
+			this.palette.addShade();
+			this.rebuildWidgets();
+		}).bounds(addX, y, size, size).tooltip(Tooltip.create(SpecificSlots.text("screen.tuning.palette.add"))).build();
+		addButton.active = this.palette.canAddShade();
+		this.addRenderableWidget(addButton);
+
+		if (gradient) {
+			int colorX = swatchesX;
+			if (this.palette.canRemoveShade()) {
+				this.addShadeButton(swatchesX, y, size, SpecificSlots.text("screen.tuning.palette.start_color"), this.palette::getStartColor, this.palette::setStartColor, this.palette::removeStartColor);
+				colorX += step;
+			}
+			this.addColorControls(colorX, y, x + width - colorX, SpecificSlots.text("screen.tuning.palette.color"), this.palette::getColor, this.palette::setColor);
+			return;
+		}
+		for (int i = 0; i < this.palette.getShadeCount(); i++) {
+			int index = i;
+			this.addShadeButton(swatchesX + step * i, y, size, SpecificSlots.text("screen.tuning.palette.shade", i + 1), () -> this.palette.getShade(index), color -> this.palette.setShade(index, color), () -> this.palette.removeShade(index));
+		}
+	}
+
+	private void addShadeButton(int x, int y, int size, Component name, IntSupplier getter, IntConsumer setter, Runnable remover) {
+		ColorButton shade = new ColorButton(x, y, size, name, getter, button -> {
+			if (((ActionButton) button).getLastButton() == InputConstants.MOUSE_BUTTON_RIGHT) {
+				remover.run();
+				this.rebuildWidgets();
+			} else {
+				this.openColorPicker(button, getter.getAsInt(), true, setter);
+			}
+		});
+		shade.setRightClickable(true);
+		this.addRenderableWidget(shade);
+	}
+
+	private void addColorControls(int x, int y, int width, Component name, IntSupplier getter, IntConsumer setter) {
+		int swatch = 20;
+		int gap = 2;
+		EditBox colorBox = new EditBox(this.font, x + swatch + gap, y, width - swatch - gap, 20, name);
+		colorBox.setMaxLength(7);
+		colorBox.setValue(formatColor(getter.getAsInt()));
+		colorBox.setTooltip(Tooltip.create(SpecificSlots.text("screen.tuning.color.tooltip")));
+		colorBox.setResponder(value -> {
+			boolean valid = value.matches("#?[0-9a-fA-F]{6}");
+			colorBox.setTextColor(valid ? 0xFFE0E0E0 : 0xFFFF5555);
+			if (valid) {
+				setter.accept(Integer.parseInt(value.replace("#", ""), 16));
+			}
+		});
+		this.addRenderableWidget(new ColorButton(x, y, swatch, name, () -> Argb.color(255, getter.getAsInt()), button -> this.openColorPicker(button, getter.getAsInt(), false, color -> colorBox.setValue(formatColor(color)))));
+		this.addRenderableWidget(colorBox);
+	}
+
+	private void openColorPicker(Button button, int color, boolean translucent, IntConsumer onChange) {
+		int gap = 4;
+		ScreenUtils.set(new ColorPickerScreen(this, button.getX() + button.getWidth() / 2, button.getY() + button.getHeight() + gap, color, translucent, onChange));
+	}
+
+	private static String formatColor(int color) {
+		return "#%06X".formatted(color & 0xFFFFFF);
+	}
+
 	private Component getSplitText() {
 		return SpecificSlots.text("screen.tuning.split", this.config.getSplitMode().getText());
 	}
@@ -178,47 +261,20 @@ public class ShadowTuningScreen extends Screen {
 	}
 
 	private void addOutlineControls(int x, int y, int width, int step) {
-		PercentSlider detail = new PercentSlider(x, y, width, "screen.tuning.detail", 0.0F, this.outline.getDetail(), this.outline::setDetail);
+		PercentSlider detail = new PercentSlider(x, y, width, "screen.tuning.detail", this.outline.getDetail(), this.outline::setDetail);
 		detail.setTooltip(Tooltip.create(SpecificSlots.text("modmenu.option.outline_detail.description")));
 		this.addRenderableWidget(detail);
-		this.addRenderableWidget(new PercentSlider(x + step, y, width, "screen.tuning.opacity", 0.05F, this.outline.getOpacity(), this.outline::setOpacity));
-
-		int swatch = 20;
-		int gap = 2;
-		this.swatchX = x + step * 2;
-		this.swatchY = y;
-		EditBox colorBox = new EditBox(this.font, this.swatchX + swatch + gap, y, width - swatch - gap, 20, SpecificSlots.text("modmenu.option.outline_color.name"));
-		colorBox.setMaxLength(7);
-		colorBox.setValue("#%06X".formatted(this.outline.getColor() & 0xFFFFFF));
-		colorBox.setTooltip(Tooltip.create(SpecificSlots.text("screen.tuning.color.tooltip")));
-		colorBox.setResponder(value -> {
-			boolean valid = value.matches("#?[0-9a-fA-F]{6}");
-			colorBox.setTextColor(valid ? 0xFFE0E0E0 : 0xFFFF5555);
-			if (valid) {
-				this.outline.setColor(Integer.parseInt(value.replace("#", ""), 16));
-			}
-		});
-		this.addRenderableWidget(colorBox);
-	}
-
-	private void applyValues() {
-		this.config.setTransparentThreshold(this.values[0]);
-		this.config.setLightThreshold(this.values[1]);
-		this.config.setMediumThreshold(this.values[2]);
+		this.addColorControls(x + step, y, width, SpecificSlots.text("modmenu.option.outline_color.name"), this.outline::getColor, this.outline::setColor);
 	}
 
 	private void reset(boolean all) {
 		SpecificSlotsShadowsConfig defaults = SpecificSlotsShadowsConfig.getNewInstance().get();
 		if (all || this.style == ShadowStyle.OUTLINE) {
 			this.outline.setColor(defaults.getOutlineConfig().getColor());
-			this.outline.setOpacity(defaults.getOutlineConfig().getOpacity());
 			this.outline.setDetail(defaults.getOutlineConfig().getDetail());
 		}
 		if (all || this.style == ShadowStyle.GENERATED) {
-			this.values[0] = defaults.getTransparentThreshold();
-			this.values[1] = defaults.getLightThreshold();
-			this.values[2] = defaults.getMediumThreshold();
-			this.applyValues();
+			this.palette.copyFrom(defaults.getPaletteConfig());
 			this.config.setSplitMode(defaults.getSplitMode());
 			this.config.setSmoothBlocks(defaults.isSmoothBlocks());
 			this.config.setShadowResolution(defaults.getShadowResolution());
@@ -269,14 +325,10 @@ public class ShadowTuningScreen extends Screen {
 		}
 
 		int hovered = this.grid.extract(graphics, this.font, mouseX, mouseY);
-		if (hovered >= 0) {
+		if (hovered >= 0 && this.selectedItem == null) {
 			this.previewItem = this.grid.getItems().get(hovered);
 		}
 		this.extractPreview(graphics);
-		if (this.style == ShadowStyle.OUTLINE) {
-			graphics.fill(this.swatchX, this.swatchY, this.swatchX + 20, this.swatchY + 20, 0xFF000000);
-			graphics.fill(this.swatchX + 1, this.swatchY + 1, this.swatchX + 19, this.swatchY + 19, 0xFF000000 | this.outline.getColor());
-		}
 
 		//? if >=1.21.6 || <1.20.2 {
 		super.extractRenderState(graphics/*? if <26.4 {*/, mouseX, mouseY, a/*?}*/);
@@ -333,7 +385,22 @@ public class ShadowTuningScreen extends Screen {
 		if (super.mouseClicked(/*? if >=1.21.9 {*/event, doubleClick/*?} else {*//*mouseX, mouseY, button*//*?}*/)) {
 			return true;
 		}
-		return button == InputConstants.MOUSE_BUTTON_LEFT && this.grid.startScrolling(mouseX, mouseY);
+		if (button != InputConstants.MOUSE_BUTTON_LEFT) {
+			return false;
+		}
+		int cell = this.grid.getCell(mouseX, mouseY);
+		if (cell >= 0) {
+			this.setFocused(null);
+			this.select(this.grid.getItems().get(cell));
+			return true;
+		}
+		return this.grid.startScrolling(mouseX, mouseY);
+	}
+
+	private void select(Item item) {
+		this.selectedItem = this.selectedItem == item ? null : item;
+		this.previewItem  = item;
+		this.grid.setSelected(this.selectedItem);
 	}
 
 	@Override
@@ -371,14 +438,11 @@ public class ShadowTuningScreen extends Screen {
 	}
 
 	private void cancel() {
-		this.config.setTransparentThreshold(this.originalValues[0]);
-		this.config.setLightThreshold(this.originalValues[1]);
-		this.config.setMediumThreshold(this.originalValues[2]);
+		this.palette.copyFrom(this.originalPalette);
 		this.config.setSplitMode(this.originalSplitMode);
 		this.config.setSmoothBlocks(this.originalSmoothBlocks);
 		this.config.setShadowResolution(this.originalResolution);
 		this.outline.setColor(this.originalOutlineColor);
-		this.outline.setOpacity(this.originalOutlineOpacity);
 		this.outline.setDetail(this.originalOutlineDetail);
 		this.close();
 	}
