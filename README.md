@@ -6,11 +6,11 @@
 
 **Specific Slots** — Client-side mod which allows you to give every item its own slot in your inventory! Choose once where your sword, pickaxe, food and blocks belong, and empty slots will show you what is missing.
 
-![Showcase](img/banner.png)
+![Showcase](https://cdn.modrinth.com/data/cached_images/dc10f653ac0872e12d977c0f45114e0f9aa12502.png)
 
 These shadows are also shown right in your hotbar, and in chests, furnaces and other containers:
 
-![Showcase](img/hotbar.png)
+![Showcase](https://cdn.modrinth.com/data/cached_images/118c6b2b75c9e5a5a3e37961746c373debc3b274.png)
 
 ## Shadow Styles
 
@@ -18,7 +18,7 @@ There are three styles of shadows. The mod makes them by itself from the item, s
 
 | Generated | Outline | Ghost |
 |:---:|:---:|:---:|
-| ![Generated style](img/style_generated.png) | ![Outline style](img/style_outline.png) | ![Ghost style](img/style_ghost.png) |
+| ![Generated](https://cdn.modrinth.com/data/cached_images/c94fab5e598f9f578cf9ba7fe540bee9130259db.png) | ![Outlines](https://cdn.modrinth.com/data/cached_images/57d0252296e93cddb1272693a5751195bcfc54bb.png) | ![Ghost](https://cdn.modrinth.com/data/cached_images/975ac03a99cf74de9ebc638a650c6f23c213473c.png) |
 | Dark silhouette with a few shades | Thin lines, like the icons of empty armor slots | The item itself, translucent and colorless |
 
 ## Profiles
@@ -32,13 +32,13 @@ On this screen you can:
 - Export/Import a profile, so you share your profile to your friends as text
 - And etc.
 
-![Showcase](img/profiles.png)
+![Showcase](https://cdn.modrinth.com/data/cached_images/67d962fc1c5989c22e3e8355a11b18198c22f79c.png)
 
 ## Profile Editor
 
 Double click to an profile and open **Profile Editor Screen**! There you can take an item on the right and put it into a slot on the left. Hold the mouse button to fill several slots at once, or press `From Inventory` to copy everything you have now:
 
-![Showcase](img/editor.png)
+![Editor](https://cdn.modrinth.com/data/cached_images/db375ac2ae695183ba4ae4ccb3c4da4b59299564.png)
 
 Armor and offhand slots can be changed too, their shadows will just replace the vanilla icons.
 
@@ -48,9 +48,9 @@ Want to use any item in the slot? **Ctrl + click** it! The slot gets an eye icon
 
 Want lighter shadows or thicker outlines? You can change them on a special screen and see the result on all items at once:
 
-![Showcase](img/tuning_shadows.png)
+![Showcase](https://cdn.modrinth.com/data/cached_images/ff5ce292991d6d6d60addf64244e3d2771d64ec1.png)
 
-![Showcase](img/tuning_outlines.png)
+![Showcase](https://cdn.modrinth.com/data/cached_images/57c9491fa2803f8c85e0ac2c78f186edf6874b51.png)
 
 ## Wrong Items and Sorting
 
@@ -60,13 +60,13 @@ The button in the corner will put everything back in place, and the number on it
 
 Both of these features can be changed/disabled in mod's configuration screen, so don't worry if you don't like it.
 
-![Showcase](img/wrong_items.png)
+![Showcase](https://cdn.modrinth.com/data/cached_images/873aa96201463548a565da5c7b1c29b55a28893f.png)
 
 ### Sorting of Picked Up Items
 
 The mod also can put every item you pick up right into its slot! It is **turned off by default**. Choose in the settings when items are moved: when you are standing (less issues on servers), or right away picking up.
 
-![Showcase](img/pickup_sorting.png)
+![Showcase](https://cdn.modrinth.com/data/cached_images/aa4eaa742a8aff1ed87c87f51ba56fd9b0757821.png)
 
 > [WARNING]
 > On servers it also has to be allowed separately with the `Allow On This Server` option. Some servers forbid automation, and some anti-cheats do not like inventory clicks, so check the rules first!
@@ -75,7 +75,7 @@ The mod also can put every item you pick up right into its slot! It is **turned 
 
 As said, every feature in this mod can be configured in the mod settings:
 
-![Settings screen](img/config.png)
+![Showcase](https://cdn.modrinth.com/data/cached_images/48bdc93b402154b01109548b35406b5c5a43c69a.png)
 
 ## Resource Packs
 
