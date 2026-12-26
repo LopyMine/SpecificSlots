@@ -44,6 +44,7 @@ public class ProfileEditorScreen extends Screen {
 	private final Profile returnTo;
 	private final ProfileManager manager = ProfileManager.getInstance();
 	private final Item[] slots;
+	private final boolean[] missing;
 	private final SlotMode[] modes;
 	private final Deque<EditorState> undoHistory = new ArrayDeque<>();
 	private final Deque<EditorState> redoHistory = new ArrayDeque<>();
@@ -77,6 +78,7 @@ public class ProfileEditorScreen extends Screen {
 		this.created   = created;
 		this.returnTo  = returnTo;
 		this.slots     = profile.getItems();
+		this.missing   = profile.getMissingFlags();
 		this.modes     = profile.getModes();
 		this.name      = profile.getName();
 		this.slotViews = collectSlots();
@@ -398,24 +400,29 @@ public class ProfileEditorScreen extends Screen {
 		if (button == InputConstants.MOUSE_BUTTON_LEFT) {
 			if (this.carried != null) {
 				this.pushHistory();
-				this.slots[slot] = this.carried;
+				this.setSlot(slot, this.carried);
 				this.startPainting(button, slot);
 			} else if (this.slots[slot] != null) {
 				this.pushHistory();
 				if (!shift) {
 					this.carried = this.slots[slot];
 				}
-				this.slots[slot] = null;
+				this.setSlot(slot, null);
 			}
 		} else if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
-			if (this.slots[slot] != null) {
+			if (this.slots[slot] != null || this.missing[slot]) {
 				this.pushHistory();
-				this.slots[slot] = null;
+				this.setSlot(slot, null);
 			}
 			this.startPainting(button, slot);
 		} else if (button == InputConstants.MOUSE_BUTTON_MIDDLE && this.slots[slot] != null) {
 			this.carried = this.slots[slot];
 		}
+	}
+
+	private void setSlot(int slot, @Nullable Item item) {
+		this.slots[slot]   = item;
+		this.missing[slot] = false;
 	}
 
 	private void toggleMode(int slot, SlotMode mode) {
@@ -456,9 +463,9 @@ public class ProfileEditorScreen extends Screen {
 			if (slot >= 0 && slot != this.lastPainted) {
 				this.lastPainted = slot;
 				if (this.paintButton == InputConstants.MOUSE_BUTTON_LEFT && this.carried != null) {
-					this.slots[slot] = this.carried;
+					this.setSlot(slot, this.carried);
 				} else if (this.paintButton == InputConstants.MOUSE_BUTTON_RIGHT) {
-					this.slots[slot] = null;
+					this.setSlot(slot, null);
 				}
 			}
 			return true;
@@ -524,9 +531,9 @@ public class ProfileEditorScreen extends Screen {
 			}
 			if (key == InputConstants.KEY_DELETE || key == InputConstants.KEY_BACKSPACE || key == InputConstants.KEY_Q) {
 				int slot = this.getPanelSlot(this.mouseX, this.mouseY);
-				if (slot >= 0 && this.slots[slot] != null) {
+				if (slot >= 0 && (this.slots[slot] != null || this.missing[slot])) {
 					this.pushHistory();
-					this.slots[slot] = null;
+					this.setSlot(slot, null);
 					return true;
 				}
 			}
@@ -536,9 +543,9 @@ public class ProfileEditorScreen extends Screen {
 
 	private void putIntoFirstEmpty(Item item) {
 		for (int i = 0; i < Profile.SIZE; i++) {
-			if (this.slots[i] == null) {
+			if (this.slots[i] == null && !this.missing[i]) {
 				this.pushHistory();
-				this.slots[i] = item;
+				this.setSlot(i, item);
 				return;
 			}
 		}
@@ -552,22 +559,24 @@ public class ProfileEditorScreen extends Screen {
 		this.pushHistory();
 		for (int i = 0; i < Profile.TOTAL_SIZE; i++) {
 			ItemStack stack = player.getInventory().getItem(i);
-			this.slots[i] = stack.isEmpty() ? null : stack.getItem();
+			this.setSlot(i, stack.isEmpty() ? null : stack.getItem());
 		}
 	}
 
 	private void clearAll() {
 		this.pushHistory();
 		Arrays.fill(this.slots, null);
+		Arrays.fill(this.missing, false);
 		System.arraycopy(SlotMode.getDefaults(), 0, this.modes, 0, this.modes.length);
 	}
 
 	private EditorState captureState() {
-		return new EditorState(this.slots.clone(), this.modes.clone());
+		return new EditorState(this.slots.clone(), this.missing.clone(), this.modes.clone());
 	}
 
 	private void restoreState(EditorState state) {
 		System.arraycopy(state.slots(), 0, this.slots, 0, this.slots.length);
+		System.arraycopy(state.missing(), 0, this.missing, 0, this.missing.length);
 		System.arraycopy(state.modes(), 0, this.modes, 0, this.modes.length);
 	}
 
@@ -598,7 +607,7 @@ public class ProfileEditorScreen extends Screen {
 	private void saveAndClose() {
 		String trimmed = this.name.trim();
 		this.profile.setName(trimmed.isEmpty() ? this.manager.nextProfileName() : trimmed);
-		this.profile.setItems(this.slots);
+		this.profile.setItems(this.slots, this.missing);
 		this.profile.setModes(this.getSavedModes());
 		this.manager.save(this.profile);
 		ScreenUtils.set(this.parent.select(this.profile));
@@ -607,7 +616,7 @@ public class ProfileEditorScreen extends Screen {
 	private SlotMode[] getSavedModes() {
 		SlotMode[] saved = this.modes.clone();
 		for (int i = 0; i < saved.length; i++) {
-			if (saved[i] == SlotMode.LOCKED && this.slots[i] == null) {
+			if (saved[i] == SlotMode.LOCKED && this.slots[i] == null && !this.missing[i]) {
 				saved[i] = SlotMode.getDefault(i);
 			}
 		}
@@ -633,7 +642,7 @@ public class ProfileEditorScreen extends Screen {
 		return false;
 	}
 
-	private record EditorState(Item[] slots, SlotMode[] modes) {
+	private record EditorState(Item[] slots, boolean[] missing, SlotMode[] modes) {
 
 	}
 

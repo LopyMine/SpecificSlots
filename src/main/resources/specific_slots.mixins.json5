@@ -13,6 +13,7 @@
 		"AbstractContainerScreenMixin",
 		//?}
 		"ClientPacketListenerMixin",
+		"ContainerKeysMixin",
 		"CreativeModeInventoryScreenMixin",
 		"CreativeSlotWrapperAccessor",
 		//? if >=1.21.6 {

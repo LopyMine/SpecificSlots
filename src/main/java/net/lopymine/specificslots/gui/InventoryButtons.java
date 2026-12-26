@@ -55,11 +55,9 @@ public class InventoryButtons {
 			ScreenMouseEvents.allowMouseClick(current).register((ignored, event) -> !onMouseClicked(current, event.x(), event.y(), event.button()));
 			ScreenMouseEvents.allowMouseDrag(current).register((ignored, event, dx, dy) -> !onMouseDragged(current, event.button()));
 			ScreenMouseEvents.allowMouseRelease(current).register((ignored, event) -> !onMouseReleased(current, event.x(), event.y(), event.button()));
-			ScreenKeyboardEvents.afterKeyPress(current).register((ignored, event) -> onKeyPressed(current, mapping -> mapping.matches(event)));
 			//?} else {
 			/*ScreenMouseEvents.allowMouseClick(current).register((ignored, mouseX, mouseY, button) -> !onMouseClicked(current, mouseX, mouseY, button));
 			ScreenMouseEvents.allowMouseRelease(current).register((ignored, mouseX, mouseY, button) -> !onMouseReleased(current, mouseX, mouseY, button));
-			ScreenKeyboardEvents.afterKeyPress(current).register((ignored, key, scanCode, modifiers) -> onKeyPressed(current, mapping -> mapping.matches(key, scanCode)));
 			*///?}
 		});
 		//?}
@@ -87,11 +85,6 @@ public class InventoryButtons {
 				event.setCanceled(true);
 			}
 		});
-		//? if >=1.21.9 {
-		NeoForge.EVENT_BUS.addListener(ScreenEvent.KeyPressed.Post.class, event -> onKeyPressed(event.getScreen(), mapping -> mapping.matches(event.getKeyEvent())));
-		//?} else {
-		/^NeoForge.EVENT_BUS.addListener(ScreenEvent.KeyPressed.Post.class, event -> onKeyPressed(event.getScreen(), mapping -> mapping.matches(event.getKeyCode(), event.getScanCode())));
-		^///?}
 		*///?} elif forge {
 		/*MinecraftForge.EVENT_BUS.addListener((ScreenEvent.Init.Post event) -> onInit(event.getScreen(), event::addListener));
 		MinecraftForge.EVENT_BUS.addListener((ScreenEvent.Render.Pre event) -> onBeforeRender(event.getScreen(), event.getMouseX(), event.getMouseY()));
@@ -111,7 +104,6 @@ public class InventoryButtons {
 				event.setCanceled(true);
 			}
 		});
-		MinecraftForge.EVENT_BUS.addListener((ScreenEvent.KeyPressed.Post event) -> onKeyPressed(event.getScreen(), mapping -> mapping.matches(event.getKeyCode(), event.getScanCode())));
 		*///?}
 	}
 
@@ -181,7 +173,7 @@ public class InventoryButtons {
 	}
 
 	public static void onKeyPressed(Screen current, Predicate<KeyMapping> matches) {
-		if (current != screen || screen == null) {
+		if (current != screen || screen == null || isTyping(current)) {
 			return;
 		}
 		if (matches.test(SpecificSlotsKeys.SORT_INVENTORY)) {
@@ -189,6 +181,14 @@ public class InventoryButtons {
 		} else if (matches.test(SpecificSlotsKeys.OPEN_PROFILES)) {
 			ScreenUtils.set(new ProfileCarouselScreen(current));
 		}
+	}
+
+	private static boolean isTyping(Screen current) {
+		//? if >=26.4 {
+		/*return current.isInputCaptured();
+		*///?} else {
+		return current.getFocused() instanceof EditBox box && box.canConsumeInput();
+		//?}
 	}
 
 	@Nullable

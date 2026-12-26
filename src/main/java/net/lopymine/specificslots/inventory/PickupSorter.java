@@ -217,12 +217,19 @@ public class PickupSorter {
 		if (this.lastMove == null) {
 			return;
 		}
-		if (this.ticks > this.lastMove.checkUntil() || !current.containerMenu.getCarried().isEmpty()) {
+		if (!current.containerMenu.getCarried().isEmpty()) {
 			this.lastMove = null;
 			return;
 		}
 		Move move = this.lastMove.move();
 		Item item = this.lastMove.item();
+		if (this.ticks > this.lastMove.checkUntil()) {
+			if (inventory.getItem(move.to()).is(item)) {
+				this.failures = 0;
+			}
+			this.lastMove = null;
+			return;
+		}
 		if (!inventory.getItem(move.from()).is(item) || inventory.getItem(move.to()).is(item)) {
 			return;
 		}

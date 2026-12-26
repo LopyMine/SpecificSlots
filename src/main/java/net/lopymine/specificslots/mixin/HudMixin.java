@@ -72,7 +72,7 @@ public class HudMixin {
 	@Unique
 	private void hideCrosshair(CallbackInfo ci) {
 		Screen screen = ScreenUtils.current();
-		if (screen instanceof ProfileCarouselScreen || screen instanceof ProfileEditorScreen || screen instanceof ShadowTuningScreen) {
+		if (screen instanceof ProfileCarouselScreen || screen instanceof ProfileEditorScreen || screen instanceof ShadowTuningScreen || screen instanceof ColorPickerScreen) {
 			ci.cancel();
 		}
 	}

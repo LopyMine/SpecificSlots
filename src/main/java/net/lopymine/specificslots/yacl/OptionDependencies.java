@@ -32,7 +32,7 @@ public class OptionDependencies {
 	}
 
 	public boolean isEnabled(String id) {
-		return this.is(id, true);
+		return this.is(id,true);
 	}
 
 	public boolean is(String id, Object value) {

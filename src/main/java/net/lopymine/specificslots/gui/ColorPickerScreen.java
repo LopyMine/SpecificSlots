@@ -72,7 +72,7 @@ public class ColorPickerScreen extends Screen {
 		this.left = Mth.clamp(this.anchorX - panelWidth / 2, margin, Math.max(margin, this.width - panelWidth - margin));
 		this.top  = Mth.clamp(this.anchorY, margin, Math.max(margin, this.height - this.getPanelHeight() - margin));
 
-		int boxX = this.left + PADDING + FOOTER_HEIGHT * 2 + 4;
+		int boxX =  this.left + PADDING + FOOTER_HEIGHT * 2 + 4;
 		this.codeBox = new EditBox(this.font, boxX, this.getFooterY(), this.left + panelWidth - PADDING - boxX, FOOTER_HEIGHT, SpecificSlots.text("screen.color.code"));
 		this.codeBox.setMaxLength(9);
 		this.codeBox.setResponder(this::onCodeChanged);
@@ -212,7 +212,6 @@ public class ColorPickerScreen extends Screen {
 			graphics.fillGradient(x + i, y, x + i + 1, y + FIELD_SIZE, color, 0xFF000000);
 		}
 		graphics.outline(x - 1, y - 1, FIELD_SIZE + 2, FIELD_SIZE + 2, 0xFF000000);
-
 		int cursorX = x + Math.round(this.saturation * (FIELD_SIZE - 1));
 		int cursorY = y + Math.round((1.0F - this.brightness) * (FIELD_SIZE - 1));
 		graphics.outline(cursorX - 3, cursorY - 3, 7, 7, 0xFF000000);
@@ -351,7 +350,7 @@ public class ColorPickerScreen extends Screen {
 	//?} else {
 	/*public boolean keyPressed(int key, int scanCode, int modifiers) {
 	*///?}
-		if (key == InputConstants.KEY_RETURN) {
+		if(key == InputConstants.KEY_RETURN) {
 			this.onClose();
 			return true;
 		}

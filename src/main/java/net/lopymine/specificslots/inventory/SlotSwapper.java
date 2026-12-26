@@ -53,6 +53,7 @@ public class SlotSwapper {
 		AbstractContainerMenu menu = player.containerMenu;
 		MultiPlayerGameMode gameMode = Minecraft.getInstance().gameMode;
 		Slot slot = PlayerSlots.findMenuSlot(menu, player.getInventory(), slotIndex);
+
 		if (slot == null || gameMode == null) {
 			return false;
 		}
@@ -64,7 +65,7 @@ public class SlotSwapper {
 		int selected = getSelectedSlot(inventory);
 		int buffer = -1;
 		for (int i = 0; i < Profile.HOTBAR_SIZE; i++) {
-			if (i == selected) {
+			if(i == selected) {
 				continue;
 			}
 			if (inventory.getItem(i).isEmpty()) {

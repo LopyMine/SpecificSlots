@@ -103,7 +103,7 @@ public class SortPlanner {
 			if (i == target || ignored[i] || !stacks[i].is(item) || expected[i] == item) {
 				continue;
 			}
-			int score = (expected[i] == null ? 1000 : 0) + stacks[i].getCount();
+			int score =  (expected[i] == null ? 1000 : 0) + stacks[i].getCount();
 			if (score > bestScore) {
 				bestScore = score;
 				best      = i;
@@ -123,7 +123,7 @@ public class SortPlanner {
 	public record Move(int from, int to, boolean merge) {
 
 		public Move(int from, int to) {
-			this(from, to, false);
+			this(from,to, false);
 		}
 	}
 }

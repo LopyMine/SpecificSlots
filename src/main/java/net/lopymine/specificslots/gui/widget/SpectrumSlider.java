@@ -51,7 +51,6 @@ public class SpectrumSlider extends AbstractWidget {
 		int top = this.getY();
 		int barTop = top + (this.spectrumVisible ? SPECTRUM_HEIGHT + 2 : 3);
 		int barBottom = barTop + 13;
-
 		if (this.spectrumVisible) {
 			for (int x = left; x < right; x++) {
 				float progress = (x - left) / (float) Math.max(1, this.getWidth() - 1);
@@ -63,7 +62,7 @@ public class SpectrumSlider extends AbstractWidget {
 		for (int zone = 0; zone < this.palette.getShadeCount(); zone++) {
 			int x0 = this.toX(this.palette.getStart(zone));
 			int x1 = this.toX(this.palette.getEnd(zone));
-			if (x1 <= x0) {
+			if(x1 <= x0) {
 				continue;
 			}
 			int shade = this.palette.getShade(zone);
@@ -71,7 +70,7 @@ public class SpectrumSlider extends AbstractWidget {
 				GuiDraw.checker(graphics, x0, barTop, x1, barBottom);
 			} else {
 				int alpha = Mth.clamp(Math.round(Argb.alpha(shade) * opacity), 0, 255);
-				graphics.fill(x0, barTop, x1, barBottom, 0xFF8B8B8B);
+				graphics.fill(x0,barTop, x1, barBottom, 0xFF8B8B8B);
 				graphics.fill(x0, barTop, x1, barBottom, Argb.color(alpha, shade));
 			}
 			String label = this.palette.getPercent(zone) + "%";

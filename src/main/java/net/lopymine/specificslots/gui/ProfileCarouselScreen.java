@@ -113,7 +113,7 @@ public class ProfileCarouselScreen extends Screen {
 		int gap = 4;
 		int margin = 6;
 		int height = 20;
-		int column = Mth.clamp((this.width - margin * 2 - gap * 3) / 4, 90, 110);
+		int column = Math.min((this.width - margin * 2 - gap * 3) / 4, 110);
 		int left = (this.width - (column * 4 + gap * 3)) / 2;
 		int step = column + gap;
 		int firstRow = this.height - 74;

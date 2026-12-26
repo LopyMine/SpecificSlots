@@ -31,6 +31,7 @@ public class ProfileManager {
 	private final Path profilesDirectory = this.directory.resolve("profiles");
 	private final Path stateFile = this.directory.resolve("state.json");
 	private final List<Profile> profiles = new ArrayList<>();
+	private final Map<String, Path> files = new HashMap<>();
 	private ProfilesState state = ProfilesState.empty();
 	@Getter
 	@Nullable
@@ -63,7 +64,7 @@ public class ProfileManager {
 
 	@Nullable
 	public Profile getProfile(String id) {
-		for (Profile profile : this.profiles) {
+		for(Profile profile : this.profiles) {
 			if (profile.getId().equals(id)) {
 				return profile;
 			}
@@ -188,6 +189,7 @@ public class ProfileManager {
 	public void insert(Profile profile, int index) {
 		int clamped = Math.max(0, Math.min(index, this.profiles.size()));
 		this.profiles.add(clamped, profile);
+
 		if (this.profiles.size() == 1 && this.getDefaultProfile() == null) {
 			this.state.setDefaultProfile(profile.getId());
 		}
@@ -213,6 +215,7 @@ public class ProfileManager {
 		}
 		this.state.getServers().values().removeIf(id -> id.equals(profile.getId()));
 		Path file = this.getProfileFile(profile);
+		this.files.remove(profile.getId());
 		IO.execute(() -> {
 			try {
 				Files.deleteIfExists(file);
@@ -258,10 +261,11 @@ public class ProfileManager {
 			LOGGER.error("Failed to create profiles directory", e);
 		}
 
-		this.state = this.read(this.stateFile, ProfilesState.CODEC);
-		if (this.state == null) {
-			this.state = ProfilesState.empty();
+		ProfilesState saved = this.read(this.stateFile, ProfilesState.CODEC);
+		if (saved == null) {
+			this.backupState();
 		}
+		this.state = saved == null ? ProfilesState.empty() : saved;
 
 		Map<String, Profile> loaded = new LinkedHashMap<>();
 		try (Stream<Path> files = Files.list(this.profilesDirectory)) {
@@ -269,8 +273,15 @@ public class ProfileManager {
 					.sorted()
 					.forEach(path -> {
 						Profile profile = this.read(path, Profile.CODEC);
-						if (profile != null && !loaded.containsKey(profile.getId())) {
-							loaded.put(profile.getId(), profile);
+						if (profile == null) {
+							return;
+						}
+						boolean duplicate = loaded.containsKey(profile.getId());
+						Profile unique = duplicate ? profile.copy(UUID.randomUUID().toString(), profile.getName()) : profile;
+						loaded.put(unique.getId(), unique);
+						this.files.put(unique.getId(), path);
+						if (duplicate) {
+							this.save(unique);
 						}
 					});
 		} catch (IOException e) {
@@ -286,11 +297,23 @@ public class ProfileManager {
 		}
 		this.profiles.addAll(loaded.values());
 
-		if (this.getDefaultProfile() == null && !this.profiles.isEmpty()) {
+		if (saved == null && !this.profiles.isEmpty()) {
 			this.state.setDefaultProfile(this.profiles.get(0).getId());
 		}
 		this.saveState();
 		LOGGER.info("Loaded {} profiles", this.profiles.size());
+	}
+
+	private void backupState() {
+		if (!Files.exists(this.stateFile)) {
+			return;
+		}
+		Path backup = this.stateFile.resolveSibling(this.stateFile.getFileName() + ".backup");
+		try {
+			Files.copy(this.stateFile, backup, StandardCopyOption.REPLACE_EXISTING);
+		} catch (IOException e) {
+			LOGGER.error("Failed to back up {}", this.stateFile, e);
+		}
 	}
 
 	@Nullable
@@ -321,6 +344,6 @@ public class ProfileManager {
 	}
 
 	private Path getProfileFile(Profile profile) {
-		return this.profilesDirectory.resolve(profile.getId() + ".json");
+		return this.files.computeIfAbsent(profile.getId(), id -> this.profilesDirectory.resolve(id + ".json"));
 	}
 }

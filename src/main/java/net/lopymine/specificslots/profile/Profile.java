@@ -142,10 +142,20 @@ public class Profile {
 		return items;
 	}
 
-	public void setItems(Item[] items) {
+	public void setItems(Item[] items, boolean[] missing) {
 		for (int i = 0; i < TOTAL_SIZE; i++) {
-			this.setItem(i, i < items.length ? items[i] : null);
+			if (items[i] != null || !missing[i]) {
+				this.setItem(i, items[i]);
+			}
 		}
+	}
+
+	public boolean[] getMissingFlags() {
+		boolean[] flags = new boolean[TOTAL_SIZE];
+		for (int i = 0; i < TOTAL_SIZE; i++) {
+			flags[i] = !this.slots[i].isEmpty() && this.getItem(i) == null;
+		}
+		return flags;
 	}
 
 	private void resolveAll() {

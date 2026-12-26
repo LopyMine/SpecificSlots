@@ -25,6 +25,7 @@ public class LegacyProfilesImporter {
 		}
 
 		Path legacyDirectory = directory.resolve("legacy");
+
 		for (Path file : files) {
 			try {
 				JsonElement element = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
@@ -43,7 +44,7 @@ public class LegacyProfilesImporter {
 				String fileName = file.getFileName().toString();
 				Profile profile = new Profile(UUID.randomUUID().toString(), fileName.substring(0, fileName.length() - ".json".length()), slots, SlotMode.getDefaults(), null, null);
 				if (!profile.getRawSlots().stream().allMatch(String::isEmpty)) {
-					JsonElement json = Profile.CODEC.encodeStart(JsonOps.INSTANCE, profile).getOrThrow();
+					JsonElement json = Profile.CODEC.encodeStart(JsonOps.INSTANCE,profile).getOrThrow();
 					Files.writeString(profilesDirectory.resolve(profile.getId() + ".json"), gson.toJson(json), StandardCharsets.UTF_8);
 				}
 

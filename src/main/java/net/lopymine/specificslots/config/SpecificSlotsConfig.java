@@ -58,7 +58,7 @@ public class SpecificSlotsConfig {
 		CompletableFuture.runAsync(this::save);
 	}
 
-	public void save() {
+	public synchronized void save() {
 		ConfigUtils.saveConfig(this, CODEC, CONFIG_FILE, LOGGER);
 	}
 }

@@ -57,7 +57,7 @@ public class ActionButton extends Button {
 	@Override
 	public void onPress(InputWithModifiers input) {
 		this.controlDown = input.hasControlDown();
-		if (!(input instanceof MouseButtonEvent)) {
+		if(!(input instanceof MouseButtonEvent)) {
 			this.lastButton = InputConstants.MOUSE_BUTTON_LEFT;
 		}
 		super.onPress(input);
@@ -118,6 +118,7 @@ public class ActionButton extends Button {
 		int inset = (this.getHeight() - size) / 2;
 		int gap = 3;
 		int iconX = this.getX() + inset;
+
 		int color = Argb.white(this.active ? this.alpha : this.alpha * 0.4F);
 		GuiDraw.sprite(graphics, SpecificSlots.id("icon/" + this.icon), iconX, this.getY() + inset, size, size, color);
 		return iconX + size + gap;

@@ -64,7 +64,8 @@ public class SlotLocks {
 		if (stack.isEmpty()) {
 			return false;
 		}
-		int index = getArmorIndex(player.getEquipmentSlotForItem(stack));
+		EquipmentSlot slot = player.getEquipmentSlotForItem(stack);
+		int index = slot == EquipmentSlot.OFFHAND ? Profile.OFF_HAND_SLOT : getArmorIndex(slot);
 		return index >= 0 && player.getInventory().getItem(index).isEmpty() && isForbidden(index, stack);
 	}
 
